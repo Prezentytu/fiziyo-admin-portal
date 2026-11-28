@@ -92,6 +92,20 @@ describe('feedback route', () => {
     expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get('X-Forwarded-For')).toBe('203.0.113.7');
   });
 
+  it('passes the chat source and capability code to the backend and the Discord fallback (SPEC-072)', async () => {
+    const fields = { source: 'chat_missing_capability', capabilityCode: 'sms_reminders' };
+    const backendMock = mockFetch(200);
+    await POST(request({ ...feedback, type: 'suggestion', ...fields }));
+    expect(JSON.parse(String(backendMock.mock.calls[0]?.[1]?.body))).toMatchObject(fields);
+
+    const offlineMock = mockFetch('offline');
+    await POST(request({ ...feedback, type: 'suggestion', ...fields }));
+    const embed = JSON.parse(String(discordCalls(offlineMock)[0]?.[1]?.body)).embeds[0];
+    const details = embed.fields.find((field: { name: string }) => field.name === '🌐 Szczegóły')?.value;
+    expect(details).toContain('• Źródło: chat\\_missing\\_capability');
+    expect(details).toContain('• Brakująca funkcja: sms\\_reminders');
+  });
+
   it('accepts optional fields sent as null', async () => {
     mockFetch(200);
     const response = await POST(request({ ...feedback, organizationId: null, userRole: null, images: null }));

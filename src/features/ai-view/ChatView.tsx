@@ -35,6 +35,7 @@ import { FloatingMark } from './FloatingMark';
 import { useChatSession } from './ChatSessionContext';
 import { useChatShellControls } from './ChatShellControls';
 import { ChatSpecRenderer } from './catalog/ChatSpecRenderer';
+import { FeatureRequestCta } from './catalog/FeatureRequestCta';
 import { ChatRatingToast } from './catalog/ChatRatingToast';
 import { FeedbackDialog } from '@/components/shared/FeedbackDialog';
 import { OnboardingShowcase } from './catalog/OnboardingShowcase';
@@ -230,6 +231,9 @@ const AssistantMessage = memo(function AssistantMessage({
           />
         </div>
       )}
+      {message.missingCapability && (
+        <FeatureRequestCta capability={message.missingCapability} testId={`common-chat-reply-${message.id}`} />
+      )}
       {(message.text || message.spec || message.fallbackReason || message.creditsUsed > 0) && (
         <div className="-mt-1.5 flex flex-col gap-2">
           <div className="flex min-h-7 items-center gap-1">
@@ -285,7 +289,8 @@ const AssistantMessage = memo(function AssistantMessage({
                 ACTION_BUTTON,
                 'opacity-0 group-hover/message:opacity-100',
                 inlineRating !== null && 'opacity-100',
-                inlineRating === 'bad' && 'bg-destructive/10 text-destructive hover:bg-destructive/10 hover:text-destructive'
+                inlineRating === 'bad' &&
+                  'bg-destructive/10 text-destructive hover:bg-destructive/10 hover:text-destructive'
               )}
             >
               <ThumbsDown aria-hidden="true" />
@@ -709,7 +714,9 @@ export function ChatView() {
   const [isDragging, setIsDragging] = useState(false);
   const [ratingToastConversationId, setRatingToastConversationId] = useState<string | null>(null);
   const [dismissedRatingConversationId, setDismissedRatingConversationId] = useState<string | null>(null);
-  const [feedbackEscalation, setFeedbackEscalation] = useState<(FeedbackEscalationDraft & { key: number }) | null>(null);
+  const [feedbackEscalation, setFeedbackEscalation] = useState<(FeedbackEscalationDraft & { key: number }) | null>(
+    null
+  );
   const escalationSeqRef = useRef(0);
   const creditCheckRef = useRef<CreditCheckState>({});
   // Replies that arrive in the open conversation read in; one opened from the sidebar shows at once.

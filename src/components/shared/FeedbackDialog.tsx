@@ -36,6 +36,7 @@ interface FeedbackDialogProps {
   screenName?: string;
   initialType?: FeedbackType;
   initialDescription?: string;
+  capabilityCode?: string;
   onSent?: () => void;
 }
 
@@ -58,6 +59,7 @@ export function FeedbackDialog({
   screenName,
   initialType,
   initialDescription,
+  capabilityCode,
   onSent,
 }: FeedbackDialogProps) {
   // === HOOKS ===
@@ -138,7 +140,10 @@ export function FeedbackDialog({
           firstName: user.firstName || undefined,
           lastName: user.lastName || undefined,
         },
-        metadata: createFeedbackMetadata(currentScreen),
+        metadata: createFeedbackMetadata(
+          currentScreen,
+          capabilityCode ? { source: 'chat_missing_capability', capabilityCode } : undefined
+        ),
       };
 
       const result = await sendFeedbackToDiscord(feedbackData);
@@ -162,7 +167,7 @@ export function FeedbackDialog({
     } finally {
       setIsSending(false);
     }
-  }, [canSubmit, user, feedbackType, description, images, screenName, pathname, handleClose, onSent]);
+  }, [canSubmit, user, feedbackType, description, images, screenName, pathname, capabilityCode, handleClose, onSent]);
 
   // === RENDER ===
 
