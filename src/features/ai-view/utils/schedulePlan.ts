@@ -68,15 +68,17 @@ export function proposedPlan(rhythm?: PlanRhythm): SchedulePlan {
 export function scheduleReplies(
   proposed: SchedulePlan = DEFAULT_SCHEDULE_PLAN
 ): ReadonlyArray<{ label: string; plan: SchedulePlan }> {
+  // Dni wygrywają z rytmem: inny rytm zrzuca dni, a „codziennie” liczy się po dniach planu, nie po `rhythm`.
+  const { days: _days, ...withoutDays } = proposed;
   const otherRhythm: { label: string; rhythm: PlanRhythm } =
-    proposed.rhythm === 'daily'
+    planDays(proposed).length === 7
       ? { label: '3 razy w tygodniu', rhythm: 'three' }
       : { label: 'Codziennie', rhythm: 'daily' };
   return [
     { label: 'Pasuje', plan: proposed },
     { label: 'Od poniedziałku', plan: { ...proposed, start: 'monday' } },
     { label: 'Na 6 tygodni', plan: { ...proposed, weeks: 6 } },
-    { label: otherRhythm.label, plan: { ...proposed, rhythm: otherRhythm.rhythm } },
+    { label: otherRhythm.label, plan: { ...withoutDays, rhythm: otherRhythm.rhythm } },
   ];
 }
 

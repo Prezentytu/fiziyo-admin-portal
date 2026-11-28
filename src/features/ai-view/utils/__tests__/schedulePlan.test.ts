@@ -206,6 +206,16 @@ describe('proposed plan', () => {
     expect(replies[3]).toEqual({ label: 'Codziennie', plan: { ...plan, rhythm: 'daily' } });
   });
 
+  it('drops chosen days when a reply switches the rhythm', () => {
+    const plan: SchedulePlan = { ...DEFAULT_SCHEDULE_PLAN, days: ['monday'] };
+    const replies = scheduleReplies(plan);
+    expect(replies[1].plan).toEqual({ ...plan, start: 'monday' });
+    expect(replies[2].plan).toEqual({ ...plan, weeks: 6 });
+    expect(replies[3]).toEqual({ label: 'Codziennie', plan: { ...DEFAULT_SCHEDULE_PLAN, rhythm: 'daily' } });
+    expect(replies[3].plan.days).toBeUndefined();
+    expect(planFrequency(replies[3].plan).timesPerWeek).toBe(7);
+  });
+
   it('keeps the default replies without a set rhythm', () => {
     expect(scheduleReplies().map((reply) => reply.label)).toEqual([
       'Pasuje',
