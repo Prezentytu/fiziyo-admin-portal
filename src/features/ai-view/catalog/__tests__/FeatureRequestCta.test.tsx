@@ -5,10 +5,11 @@ import { FeatureRequestCta } from '../FeatureRequestCta';
 
 const fetchMock = vi.hoisted(() => vi.fn());
 const toastSuccess = vi.hoisted(() => vi.fn());
+const toastError = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/featureFlags', () => ({ isFeedbackEnabled: () => true }));
 vi.mock('@/lib/tokenCache', () => ({ getBackendToken: () => 'test-token' }));
-vi.mock('sonner', () => ({ toast: { success: toastSuccess, error: vi.fn() } }));
+vi.mock('sonner', () => ({ toast: { success: toastSuccess, error: toastError } }));
 vi.mock('@/components/shared/FeedbackDialog', () => ({
   FeedbackDialog: ({
     isOpen,
@@ -50,6 +51,7 @@ describe('SPEC-072: FeatureRequestCta', () => {
   beforeEach(() => {
     fetchMock.mockReset().mockResolvedValue({ ok: true, json: async () => ({ saved: true }) });
     toastSuccess.mockReset();
+    toastError.mockReset();
     vi.stubGlobal('fetch', fetchMock);
   });
 
@@ -76,14 +78,20 @@ describe('SPEC-072: FeatureRequestCta', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('łagodnie degraduje do lokalnego potwierdzenia, gdy backend jeszcze nie ma endpointu', async () => {
-    fetchMock.mockRejectedValueOnce(new Error('404'));
+  it.each([
+    ['backend odrzuca głos (HTTP 404)', () => fetchMock.mockResolvedValueOnce({ ok: false, status: 404 })],
+    ['sieć nie odpowiada', () => fetchMock.mockRejectedValueOnce(new Error('offline'))],
+  ])('nie udaje zapisanego głosu, gdy %s, i pozwala spróbować ponownie', async (_case, arrange) => {
+    arrange();
     render(<FeatureRequestCta capability={CAPABILITY} testId="reply-2" />);
 
     const voteBtn = screen.getByTestId('reply-2-demand-vote-btn');
     fireEvent.click(voteBtn);
 
-    await waitFor(() => expect(voteBtn).toHaveTextContent('Zapisano głos — dziękujemy!'));
+    await waitFor(() => expect(toastError).toHaveBeenCalledTimes(1));
+    expect(toastSuccess).not.toHaveBeenCalled();
+    expect(voteBtn).toHaveTextContent('+1 Potrzebuję tego');
+    expect(voteBtn).toBeEnabled();
   });
 
   it('klik „Zgłoś potrzebę ze szczegółami” otwiera FeedbackDialog w trybie Sugestia z czystym prefillem', () => {

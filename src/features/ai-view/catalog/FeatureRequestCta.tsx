@@ -30,13 +30,18 @@ export function FeatureRequestCta({ capability, testId }: FeatureRequestCtaProps
     setVoting(true);
     try {
       const token = getBackendToken();
-      if (token) {
-        const baseUrl = process.env.NEXT_PUBLIC_API_URL || '';
-        await fetch(`${baseUrl}/api/chat/feature-demand`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ capabilityCode: capability.code, source: 'chat_refusal' }),
-        }).catch(() => undefined);
+      const baseUrl = process.env.NEXT_PUBLIC_API_URL || '';
+      const response = token
+        ? await fetch(`${baseUrl}/api/chat/feature-demand`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ capabilityCode: capability.code, source: 'chat_refusal' }),
+          }).catch(() => null)
+        : null;
+      // Głos liczy się dopiero po potwierdzeniu backendu; bez niego przycisk zostaje do ponowienia.
+      if (!response?.ok) {
+        toast.error('Nie udało się zapisać głosu. Spróbuj ponownie.');
+        return;
       }
       setVoted(true);
       toast.success('Zapisano głos — dziękujemy!');
@@ -65,7 +70,11 @@ export function FeatureRequestCta({ capability, testId }: FeatureRequestCtaProps
           onClick={() => void handleVote()}
           data-testid={`${testId}-demand-vote-btn`}
         >
-          {voted ? <Check className="h-3.5 w-3.5 text-tint" aria-hidden="true" /> : <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />}
+          {voted ? (
+            <Check className="h-3.5 w-3.5 text-tint" aria-hidden="true" />
+          ) : (
+            <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
           {voted ? 'Zapisano głos — dziękujemy!' : '+1 Potrzebuję tego'}
         </Button>
         {isFeedbackEnabled() && (

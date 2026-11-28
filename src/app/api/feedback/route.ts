@@ -22,7 +22,12 @@ const IMAGE_DATA_URL = /^data:(image\/(?!svg)[a-z0-9.+-]+);base64,([A-Za-z0-9+/=
 
 // Optional fields may be `null` (e.g. organization before it is chosen).
 const text = (max: number) =>
-  z.string().trim().max(max).nullish().transform((value) => value ?? undefined);
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullish()
+    .transform((value) => value ?? undefined);
 
 const feedbackSchema = z.object({
   type: z.string().trim().max(50),
@@ -34,6 +39,9 @@ const feedbackSchema = z.object({
   environment: text(50),
   userRole: text(50),
   organizationId: text(200),
+  // SPEC-072: where a chat suggestion came from and which missing feature it names.
+  source: text(50),
+  capabilityCode: text(64),
   images: z
     .array(z.string().max(Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + 64))
     .max(MAX_IMAGES)
@@ -185,6 +193,8 @@ function buildDiscordEmbed(feedback: FeedbackRequest) {
 
   if (feedback.screenName) details.push(`• Ekran: ${discordText(feedback.screenName, 200)}`);
   if (feedback.url) details.push(`• URL: ${discordText(feedback.url, 400)}`);
+  if (feedback.source) details.push(`• Źródło: ${discordText(feedback.source, 50)}`);
+  if (feedback.capabilityCode) details.push(`• Brakująca funkcja: ${discordText(feedback.capabilityCode, 64)}`);
   if (feedback.images && feedback.images.length > 0) {
     details.push(`• Załączniki: ${feedback.images.length} zdjęć`);
   }
