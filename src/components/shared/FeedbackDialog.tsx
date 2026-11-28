@@ -34,8 +34,8 @@ interface FeedbackDialogProps {
   isOpen: boolean;
   onClose: () => void;
   screenName?: string;
-  initialDescription?: string;
   initialType?: FeedbackType;
+  initialDescription?: string;
   capabilityCode?: string;
   onSent?: () => void;
 }
@@ -57,8 +57,8 @@ export function FeedbackDialog({
   isOpen,
   onClose,
   screenName,
+  initialType,
   initialDescription,
-  initialType = 'bug',
   capabilityCode,
   onSent,
 }: FeedbackDialogProps) {
@@ -67,7 +67,7 @@ export function FeedbackDialog({
   const pathname = usePathname();
 
   // === STATE ===
-  const [feedbackType, setFeedbackType] = useState<FeedbackType>(initialType);
+  const [feedbackType, setFeedbackType] = useState<FeedbackType>(() => initialType ?? 'bug');
   const [description, setDescription] = useState(() => (initialDescription ?? '').slice(0, MAX_DESCRIPTION_LENGTH));
   const [files, setFiles] = useState<File[]>([]);
   const [isSending, setIsSending] = useState(false);
@@ -87,7 +87,7 @@ export function FeedbackDialog({
   // === HANDLERS ===
 
   const resetForm = useCallback(() => {
-    setFeedbackType(initialType);
+    setFeedbackType(initialType ?? 'bug');
     setDescription('');
     setFiles([]);
   }, [initialType]);

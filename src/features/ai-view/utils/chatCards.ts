@@ -39,14 +39,18 @@ export type LocalCardSpec =
       /** A typed answer naming no known patient: the new patient form opens with it. */
       newPatient?: NewPatientDetails;
     }
-  | { component: 'Schedule'; draft: SetDraftPayload }
+  | {
+      component: 'Schedule';
+      draft: SetDraftPayload;
+      /** Harmonogram wpisany wcześniej w rozmowie („co poniedziałek”). */ plan?: SchedulePlan;
+    }
   /** „Jak często?” before a set is saved in the catalog without a patient; the pick saves it. */
   | { component: 'CatalogFrequency'; draft: SetDraftPayload; description?: string }
   | { component: 'SendSummary'; draft: SetDraftPayload; plan: SchedulePlan }
   | { component: 'Sent'; patientId: string; setName: string; planLabel: string }
   /** `draft` (from 18.11) lets the card assign the saved set to a patient; older history has none. */
   | { component: 'SetSaved'; setId: string; name: string; draft?: SetDraftPayload }
-  | { component: 'PatientAdded'; patientId: string; name: string }
+  | { component: 'PatientAdded'; patientId: string; name: string; pendingDraft?: SetDraftPayload }
   | {
       component: 'ExerciseCreated';
       exerciseId: string;
