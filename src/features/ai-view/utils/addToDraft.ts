@@ -30,13 +30,18 @@ const EXERCISE_WORD = /(?:^|\s)(?:nowe\s+)?[ćc]wiczenie(?![\p{L}])/iu;
 // A need, not a name („na pośladki”, „coś na rozciąganie”, „2 ćwiczenia”): choosing is the assistant's job.
 const A_NEED = /^(?:na|dla|co[śs]|jakie[śs]|kilka|inne|\d+)(?:\s|$)/iu;
 
+// `\b` treats „ą” as a non-word character, so the end of an ordinal is a letter/digit lookahead instead.
+const LAST_ITEM = /^ostatni(?:e|ego|a|ą)?(?![\p{L}\p{N}])/iu;
 const ORDINAL_INDEX: ReadonlyArray<[RegExp, number]> = [
-  [/^(?:pierwsz(?:e|y|ego|a)|1\.?|nr\s*1)\b/iu, 0],
-  [/^(?:drugi(?:e|ego|a)?|2\.?|nr\s*2)\b/iu, 1],
-  [/^(?:trzeci(?:e|ego|a)?|3\.?|nr\s*3)\b/iu, 2],
-  [/^(?:czwart(?:e|y|ego|a)|4\.?|nr\s*4)\b/iu, 3],
-  [/^(?:pi[ąa]t(?:e|y|ego|a)|5\.?|nr\s*5)\b/iu, 4],
+  [/^(?:pierwsz(?:e|y|ego|a|ą)|1\.?|nr\s*1)(?![\p{L}\p{N}])/iu, 0],
+  [/^(?:drugi(?:e|ego)?|drug[aą]|2\.?|nr\s*2)(?![\p{L}\p{N}])/iu, 1],
+  [/^(?:trzeci(?:e|ego|a|ą)?|3\.?|nr\s*3)(?![\p{L}\p{N}])/iu, 2],
+  [/^(?:czwart(?:e|y|ego|a|ą)|4\.?|nr\s*4)(?![\p{L}\p{N}])/iu, 3],
+  [/^(?:pi[ąa]t(?:e|y|ego|a|ą)|5\.?|nr\s*5)(?![\p{L}\p{N}])/iu, 4],
 ];
+// After an ordinal only the item itself may follow („drugą pozycję”); „2 serie z mostka” or
+// „ostatnią serię” change a dose, so they are not a removal and go on to the assistant.
+const ORDINAL_REST = /^(?:\s+(?:[ćc]wiczeni\p{L}*|pozycj\p{L}*))?$/iu;
 
 function cleanQuery(rest: string): string {
   return rest
@@ -50,9 +55,11 @@ function cleanQuery(rest: string): string {
 function parseRemoveTarget(rest: string): { index?: number; last?: boolean; query?: string } {
   const cleaned = cleanQuery(rest);
   if (!cleaned) return {};
-  if (/^ostatni(?:e|ego|a)?\b/iu.test(cleaned)) return { last: true };
+  const last = LAST_ITEM.exec(cleaned);
+  if (last) return ORDINAL_REST.test(cleaned.slice(last[0].length)) ? { last: true } : {};
   for (const [pattern, index] of ORDINAL_INDEX) {
-    if (pattern.test(cleaned)) return { index };
+    const ordinal = pattern.exec(cleaned);
+    if (ordinal) return ORDINAL_REST.test(cleaned.slice(ordinal[0].length)) ? { index } : {};
   }
   return { query: cleaned };
 }

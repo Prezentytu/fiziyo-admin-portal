@@ -166,7 +166,18 @@ describe('addToDraftReply', () => {
     const singleOnly = addToDraftReply('usuń pierwsze ćwiczenie', DRAFT, CATALOG, PATIENTS);
     expect(singleOnly?.closesDraft).toBe(false);
     expect(singleOnly?.reply.text).toContain('tylko jedno ćwiczenie');
+
+    expect(draftRequest('usuń ostatnią pozycję')).toEqual({ kind: 'remove', target: { last: true } });
+    expect(draftRequest('usuń drugą pozycję')).toEqual({ kind: 'remove', target: { index: 1 } });
   });
+
+  // Review #405: an ordinal followed by a dose word changes a parameter, it does not remove an exercise.
+  it.each(['usuń 2 serie z mostka', 'usuń ostatnią serię', 'usuń trzecią przerwę'])(
+    'does not remove a whole exercise for "%s"',
+    (text) => {
+      expect(draftRequest(text)).toBeNull();
+    }
+  );
 });
 
 // Właściciel 18.11: fizjo, który poprawił przerwy i dopisał ćwiczenie, nie może ich stracić.
