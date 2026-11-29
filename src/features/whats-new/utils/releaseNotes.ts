@@ -104,11 +104,16 @@ export function notificationsBellCount(
 }
 
 export function notificationsBellLabel(
-  signalCount: number, hasRelease: boolean, hasTeamMessage = false, duplicateSubmissionCount = 0
+  signalCount: number,
+  hasRelease: boolean,
+  hasTeamMessage = false,
+  duplicateSubmissionCount = 0,
+  appointmentRequestCount = 0
 ): string {
   const parts = [
     hasRelease ? 'nowa wersja portalu' : null,
     hasTeamMessage ? 'wiadomość od zespołu FiziYo' : null,
+    appointmentRequestCount > 0 ? `prośby o wizytę (${appointmentRequestCount})` : null,
     duplicateSubmissionCount > 0 ? `decyzje o zgłoszeniach do FiziYo (${duplicateSubmissionCount})` : null,
     signalCount > 0 ? `zgłoszenia pacjentów (${signalCount})` : null,
   ].filter((part): part is string => part !== null);

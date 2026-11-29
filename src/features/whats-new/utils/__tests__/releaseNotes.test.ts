@@ -147,6 +147,13 @@ describe('notifications bell', () => {
       'Powiadomienia: nowa wersja portalu, wiadomość od zespołu FiziYo i zgłoszenia pacjentów (2)'
     );
   });
+
+  it('names appointment requests separately from patient signals (SPEC-075)', () => {
+    expect(notificationsBellLabel(0, false, false, 0, 2)).toBe('Powiadomienia: prośby o wizytę (2)');
+    expect(notificationsBellLabel(1, false, false, 0, 1)).toBe(
+      'Powiadomienia: prośby o wizytę (1) i zgłoszenia pacjentów (1)'
+    );
+  });
 });
 
 describe('unseenReleaseNoteIds', () => {
