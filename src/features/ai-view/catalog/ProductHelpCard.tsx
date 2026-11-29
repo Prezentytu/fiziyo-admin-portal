@@ -161,7 +161,7 @@ const guides = {
   },
   'composer-tools': {
     title: 'Narzędzia paska czatu i filmy YouTube',
-    text: 'Spinacz („Dodaj dokument z zaleceniami”) wczytuje plik lub zdjęcie zaleceń i wyciąga ćwiczenia do szkicu. Mikrofon („Dyktuj”) zamienia mowę po polsku na tekst polecenia. Link z YouTube wkleisz na karcie tworzenia lub edycji ćwiczenia w polu „Film (opcjonalnie)” — z szybkim skrótem „Szukaj na YouTube”.',
+    text: 'Spinacz („Dodaj dokument z zaleceniami”) wczytuje plik lub zdjęcie zaleceń i wyciąga ćwiczenia do szkicu. Mikrofon („Dyktuj”) zamienia mowę po polsku na tekst polecenia. Link z YouTube wkleisz na karcie tworzenia lub edycji ćwiczenia w polu „Film (opcjonalnie)” — z szybkim skrótem „Szukaj na YouTube” oraz opcją ustawienia momentu startu („Start”, przycisk „Ustaw start tutaj” lub format #t=90s / 1:30).',
     link: { href: '/exercises', label: 'Otwórz Ćwiczenia' },
   },
   'ai-credits': {

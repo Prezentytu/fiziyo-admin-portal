@@ -240,4 +240,27 @@ describe('routeIntent', () => {
     expect(spec).toMatchObject({ component: 'SetDraft', setId: 's-knee' });
     expect(spec.component === 'SetDraft' && spec.patientId).toBeUndefined();
   });
+
+  it('strips prohibition clauses from catalog search fallback and treats topic searches with „Pokaż ćwiczenia na …” as ExerciseResults (SPEC-075)', () => {
+    const neckSearch = routeIntent('Pokaż ćwiczenia na szyję', CONTEXT);
+    expect(neckSearch).toEqual({
+      component: 'ExerciseResults',
+      query: 'szyje',
+      exerciseIds: [],
+      patientId: undefined,
+    });
+    expect(routeIntent('Pokaż ćwiczenia', CONTEXT)).toEqual({ component: 'Navigate', route: 'exercises' });
+
+    const copdFallback = routeIntent(
+      'Pacjent POChP: ćwiczenia oddechowe w siadzie, zakaz Valsalvy, bez leżenia płasko, max 10 min',
+      CONTEXT
+    );
+    expect(copdFallback.component).toBe('ExerciseResults');
+    if (copdFallback.component === 'ExerciseResults') {
+      expect(copdFallback.query).not.toContain('valsalvy');
+      expect(copdFallback.query).not.toContain('lezenia');
+      expect(copdFallback.query).not.toContain('plasko');
+      expect(copdFallback.query).toContain('oddechowe');
+    }
+  });
 });

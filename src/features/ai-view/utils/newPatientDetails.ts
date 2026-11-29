@@ -127,7 +127,7 @@ export function parseNewPatientDetails(text: string): NewPatientDetails {
   }
   const parenContent = reasons[0];
   for (const segment of PLAN_TALK.test(head) ? [] : segments) {
-    const trimmed = segment
+    let trimmed = segment
       .trim()
       .replace(/^\(|\)$/g, '')
       .replace(CONTEXT_PREFIX, '')
@@ -136,8 +136,17 @@ export function parseNewPatientDetails(text: string): NewPatientDetails {
     if (parenContent && parenContent.includes(trimmed)) continue;
     if (PLAN_TALK.test(trimmed)) break;
     if (CONTEXT_NOISE.test(trimmed)) continue;
-    if ((email && trimmed.includes(email)) || (phone && trimmed.includes(phone))) continue;
-    if (PHONE_LABEL.test(trimmed) && PHONE.test(trimmed)) continue;
+    if (email) trimmed = trimmed.replace(email, ' ');
+    if (phone) trimmed = trimmed.replace(phone, ' ');
+    trimmed = trimmed
+      .replace(CONTACT_LABEL, ' ')
+      .replace(PHONE_LABEL, ' ')
+      .replace(/\b\d{1,3}\s*(?:l\.?|lat|r\.?\s*ż\.?)(?=\s|$|[,;.])/giu, ' ')
+      .replace(CONTEXT_PREFIX, ' ')
+      .replace(/\s+/g, ' ')
+      .replace(/^[\s.,;:\-–]+|[\s.,;:\-–]+$/g, '')
+      .trim();
+    if (!trimmed || CONTEXT_NOISE.test(trimmed)) continue;
     reasons.push(trimmed);
   }
   const contextLabel = truncateContextLabel(reasons.join(', '));

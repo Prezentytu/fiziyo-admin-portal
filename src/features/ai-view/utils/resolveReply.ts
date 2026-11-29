@@ -17,7 +17,15 @@ import {
 } from './newPatientDetails';
 import { continuesExerciseDiscussion, exerciseSearchTerms, type ExerciseForm } from './exerciseDiscussion';
 import { describeSpec } from './replyText';
-import type { ChatNotice, ChatViewSpec, MissingCapability } from './viewSpec';
+import { inferMissingCapabilityFromRefusal, type ChatNotice, type ChatViewSpec, type MissingCapability } from './viewSpec';
+
+const EXPLICIT_CREATE_EXERCISE =
+  /^(?:prosz[ęe]\s+)?(?:utw[óo]rz|stw[óo]rz|dodaj)\s+(?:mi\s+)?(?:w[łl]asne|nowe)\s+[ćc]wiczenie\b|^(?:prosz[ęe]\s+)?(?:utw[óo]rz|stw[óo]rz|dodaj)\s+(?:w[łl]asne\s+|nowe\s+)?[ćc]wiczenie\s*:/iu;
+
+function isExplicitCreateExerciseCommand(text: string): boolean {
+  const trimmed = text.trim();
+  return !trimmed.includes('?') && EXPLICIT_CREATE_EXERCISE.test(trimmed);
+}
 
 export type DispatchFailure = 'unavailable' | 'insufficient_credits' | 'unauthorized';
 
@@ -111,6 +119,14 @@ export async function resolveReply(
   const known = new Set(options.knownPatientIds);
   if (options.contextPatientId) known.add(options.contextPatientId);
   const requested = singleExerciseRequest(text, options.context.patients);
+  if (requested && isExplicitCreateExerciseCommand(text)) {
+    return {
+      text: 'Sprawdź nazwę i parametry nowego ćwiczenia na karcie.',
+      spec: requested,
+      source: 'rules',
+      creditsUsed: 0,
+    };
+  }
   const previous = options.previousExercise;
   const continuing = !requested && previous?.discussion && continuesExerciseDiscussion(text, options.context.patients);
   const exercise = requested ?? (continuing ? previous : undefined);
@@ -139,7 +155,15 @@ export async function resolveReply(
       const command = catalogCard
         ? `Rozmawiasz z fizjoterapeutą o jednym ćwiczeniu. Gdy fizjoterapeuta szuka ćwiczenia, użyj FindExercises i zwróć ExerciseResults z maksymalnie czterema pasującymi ID. Nazwy pokaże portal. Gdy pyta o wykonanie lub różnice, użyj opisów z katalogu i odpowiedz słownie (Message). Bez układania zestawu. Prośba: ${topic}${continuing ? `\nWiadomość fizjoterapeuty: ${text}` : ''}`
         : text;
-      const result = await options.dispatch(command, options.sessionId, options.signal);
+      const forwardPatientId =
+        !catalogCard &&
+        options.contextPatientId &&
+        matchPatients(text, options.context.patients).kind === 'none'
+          ? options.contextPatientId
+          : undefined;
+      const result = forwardPatientId
+        ? await options.dispatch(command, options.sessionId, options.signal, { patientId: forwardPatientId })
+        : await options.dispatch(command, options.sessionId, options.signal);
       if (catalogCard && !result.notice) {
         const model = result.spec;
         const spec: ExerciseForm = {
@@ -177,15 +201,18 @@ export async function resolveReply(
               spec: original,
             }
           : undefined;
+      const finalText = replyText(modelText, spec, options.context);
+      const missingCapability =
+        result.missingCapability ?? inferMissingCapabilityFromRefusal(text, result.text ?? finalText);
       return {
-        text: replyText(modelText, spec, options.context),
+        text: finalText,
         spec,
         source: 'ai',
         sessionId: result.sessionId,
         creditsUsed: result.creditsUsed,
         ...(held ? { held } : {}),
         ...(result.notice && !spec ? { notice: result.notice } : {}),
-        ...(result.missingCapability ? { missingCapability: result.missingCapability } : {}),
+        ...(missingCapability ? { missingCapability } : {}),
       };
     } catch (error) {
       const fallbackReason = error instanceof ChatDispatchError ? error.reason : 'unavailable';
@@ -318,7 +345,16 @@ export async function resolveForPatient(
     const cardNamesPatient = spec.component !== 'CreateExercise' && spec.component !== 'Navigate';
     const modelPatientId = result.spec && 'patientId' in result.spec ? result.spec.patientId : undefined;
     const modelText = !cardNamesPatient || modelPatientId === patientId ? result.text : undefined;
-    return { text: replyText(modelText, spec, options.context), spec, source: 'ai', ...session };
+    const finalText = replyText(modelText, spec, options.context);
+    const missingCapability =
+      result.missingCapability ?? inferMissingCapabilityFromRefusal(command, result.text ?? finalText);
+    return {
+      text: finalText,
+      spec,
+      source: 'ai',
+      ...session,
+      ...(missingCapability ? { missingCapability } : {}),
+    };
   } catch (error) {
     return { ...rules(), fallbackReason: error instanceof ChatDispatchError ? error.reason : 'unavailable' };
   }

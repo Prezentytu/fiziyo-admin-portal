@@ -21,7 +21,7 @@ export function PatientAddedCard({ spec, testId, messageId, chosen }: CardProps<
   return (
     <div data-testid={testId} className="flex flex-col gap-3">
       <p className="text-[16px] leading-[26px] text-foreground">
-        Dodano: <b className="font-semibold">{spec.name}</b>.{' '}
+        Dodano: <b className="font-semibold">{spec.name.trim()}</b>.{' '}
         {spec.pendingDraft ? 'Przypisać przygotowany wyżej zestaw do tego pacjenta?' : 'Co dalej?'}
       </p>
       <QuickReplies

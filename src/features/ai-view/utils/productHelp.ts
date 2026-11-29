@@ -55,9 +55,9 @@ const CREATE_SET_OR_PATIENT =
 const PATIENT_SPECIFIC =
   /\bu\s+(?!was\b|nas\b|ciebie\b|siebie\b)[a-z]{2,}|\bplan(?:ie|u|em)?\b|\bwizyt\w*|\bpacjent(?:a|ki|ow)?\s+[a-z]{3,}/;
 
-// SPEC-073 / S01: cała wiadomość to pytanie o możliwości (opcjonalnie z krótkim powitaniem), bez treści merytorycznej.
+// SPEC-073 / S01 + SPEC-075 (H-W1): cała wiadomość to pytanie o możliwości (również łączone z „i od czego zacząć”), bez treści merytorycznej.
 const CAPABILITIES_QUESTION =
-  /^(?:(?:czesc|hej|witaj|witam|dzien\s+dobry)[\s,.!—–-]+)?(?:(?:dopiero\s+)?zaczynam(?:\s+z\s+(?:fiziyo|asystentem|fizjoasystentem))?[\s,.!—–-]+)?(?:co\s+(?:dokladnie\s+)?(?:potrafisz|umiesz|mozesz)(?:\s+mi)?(?:\s+tu)?(?:\s+pomoc)?(?:\s+zrobic)?|w\s+czym\s+(?:mi\s+)?(?:mozesz\s+)?(?:mi\s+)?pomoc|od\s+czego\s+(?:mam\s+)?zaczac|jak\s+(?:uzywac|korzystac\s+z|dziala)\s+(?:asystent\w*|fizjoasystent\w*|czat\w*))(?:\s+(?:w|z)\s+(?:fiziyo|portalu|portalem|czacie|czatem|asystentem|fizjoasystentem))?$/;
+  /^(?:(?:czesc|hej|witaj|witam|dzien\s+dobry)[\s,.!—–-]+)?(?:(?:dopiero\s+)?zaczynam(?:\s+z\s+(?:fiziyo|asystentem|fizjoasystentem))?[\s,.!—–-]+)?(?:co\s+(?:dokladnie\s+)?(?:potrafisz|umiesz|mozesz)(?:\s+mi)?(?:\s+tu)?(?:\s+pomoc)?(?:\s+zrobic)?|w\s+czym\s+(?:mi\s+)?(?:mozesz\s+)?(?:mi\s+)?pomoc|od\s+czego\s+(?:mam\s+)?zaczac|jak\s+(?:uzywac|korzystac\s+z|dziala)\s+(?:asystent\w*|fizjoasystent\w*|czat\w*))(?:\s+(?:w|z)\s+(?:fiziyo|portalu|portalem|czacie|czatem|asystentem|fizjoasystentem))?(?:\s*(?:,|i|oraz)\s+(?:od\s+czego\s+(?:mam\s+)?zaczac|w\s+czym\s+(?:mi\s+)?(?:mozesz\s+)?pomoc|jak\s+zaczac|co\s+(?:dokladnie\s+)?(?:potrafisz|umiesz)))?$/;
 
 function continuedTopic(text: string, previous?: ProductHelpTopic): ProductHelpTopic | undefined {
   if (previous === 'mobile-news') {
@@ -186,12 +186,15 @@ function helpTopic(text: string): ProductHelpTopic | undefined {
   )
     return 'composer-tools';
 
-  // 9. Przekazanie planu pacjentowi bez konta / QR / PDF (SPEC-071 / S21b).
+  // 9. Przekazanie planu pacjentowi bez konta / QR / PDF (SPEC-071 / S21b) — bez list statusowych (SPEC-075 / H-W9).
+  const PATIENT_STATUS_QUERY =
+    /\b(?:kto\b|ktor(?:y|zy|a|e)\b|lista\s+pacjent|pokaz\s+pacjent|komu\s+(?:konczy|wygasa|uplywa))/;
   if (
-    (/\b(?:kod\w*\s+qr|bez\s+konta|nie\s+ma\s+(?:konta|smartfon\w*|aplikacji)|bez\s+smartfon\w*)\b/.test(text) &&
+    !PATIENT_STATUS_QUERY.test(text) &&
+    ((/\b(?:kod\w*\s+qr|bez\s+konta|nie\s+ma\s+(?:konta|smartfon\w*|aplikacji)|bez\s+smartfon\w*)\b/.test(text) &&
       /\b(?:plan|zestaw|przekaz|wysl|udostepn|wydruk|pdf|link|dostep|jak)\b/.test(text) &&
       !CREATE_SET_OR_PATIENT.test(text)) ||
-    /\bjak\s+(?:przekazac|udostepnic|wydrukowac)\s+(?:plan|zestaw)\b.{0,30}\b(?:pdf|qr|telefon|papier|kart)/.test(text)
+      /\bjak\s+(?:przekazac|udostepnic|wydrukowac)\s+(?:plan|zestaw)\b.{0,30}\b(?:pdf|qr|telefon|papier|kart)/.test(text))
   )
     return 'patient-access-qr';
 

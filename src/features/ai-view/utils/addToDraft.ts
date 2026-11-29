@@ -12,35 +12,67 @@ import type { ChatViewSpec } from './viewSpec';
  * new-exercise card that returns to the proposal. Rules only, so it works the same without AI.
  */
 
-export type DraftRequest = { kind: 'add' | 'create'; query: string };
+export type DraftRequest =
+  | { kind: 'add' | 'create'; query: string }
+  | { kind: 'remove'; target: { index?: number; last?: boolean; query?: string } };
 
 const ADD = /^(?:prosz[ęe]\s+)?(?:dodaj|dorzu[ćc]|dopisz|do[łl][óo][żz])(?:\s+([\s\S]*))?$/iu;
+const REMOVE =
+  /^(?:prosz[ęe]\s+)?(?:usu[ńn]|wyrzu[ćc]|skasuj|zdejmij|odejmij)(?:\s+([\s\S]*))?$/iu;
 const CREATE = /^(?:prosz[ęe]\s+)?(?:utw[óo]rz|stw[óo]rz)\s+(?:nowe\s+)?[ćc]wiczenie(?![\p{L}])([\s\S]*)$/iu;
 const SEVERAL_EXERCISES = /[ćc]wicze(?:nia|ń|n|niami)(?![\p{L}])/iu;
 const ABOUT_DRAFT = /[ćc]wiczenie|zestaw|plan|propozycj/iu;
 const NEW_EXERCISE = /^\s*nowe\s+[ćc]wiczenie(?![\p{L}])/iu;
 const TO_THE_SET =
-  /(?:^|\s)do\s+(?:tego\s+)?(?:zestawu|planu|propozycji|listy)(?=[\s:.,]|$)|(?:^|\s)do\s+tego(?=\s|$)/giu;
+  /(?:^|\s)(?:do|z)\s+(?:tego\s+|otwartego\s+|obecnego\s+)?(?:zestawu|planu|propozycji|listy|szkicu)(?=[\s:.,]|$)|(?:^|\s)(?:do|z)\s+tego(?=\s|$)/giu;
 const FILLERS = /(?:^|\s)(?:jeszcze|też|tez|mi|proszę|prosze|tu|tutaj)(?=\s|$)/giu;
-const EXERCISE_WORD = /^\s*(?:nowe\s+)?[ćc]wiczenie(?![\p{L}])/iu;
+const EXERCISE_WORD = /(?:^|\s)(?:nowe\s+)?[ćc]wiczenie(?![\p{L}])/iu;
 // A need, not a name („na pośladki”, „coś na rozciąganie”, „2 ćwiczenia”): choosing is the assistant's job.
 const A_NEED = /^(?:na|dla|co[śs]|jakie[śs]|kilka|inne|\d+)(?:\s|$)/iu;
+
+const ORDINAL_INDEX: ReadonlyArray<[RegExp, number]> = [
+  [/^(?:pierwsz(?:e|y|ego|a)|1\.?|nr\s*1)\b/iu, 0],
+  [/^(?:drugi(?:e|ego|a)?|2\.?|nr\s*2)\b/iu, 1],
+  [/^(?:trzeci(?:e|ego|a)?|3\.?|nr\s*3)\b/iu, 2],
+  [/^(?:czwart(?:e|y|ego|a)|4\.?|nr\s*4)\b/iu, 3],
+  [/^(?:pi[ąa]t(?:e|y|ego|a)|5\.?|nr\s*5)\b/iu, 4],
+];
 
 function cleanQuery(rest: string): string {
   return rest
     .replace(TO_THE_SET, ' ')
     .replace(FILLERS, ' ')
-    .replace(EXERCISE_WORD, '')
+    .replace(EXERCISE_WORD, ' ')
     .replace(/^[\s:,\-–]+|[\s.!,;:]+$/g, '')
     .replace(/\s+/g, ' ');
 }
 
-/** What the message asks to do with the open proposal; null when it is not about adding one exercise. */
+function parseRemoveTarget(rest: string): { index?: number; last?: boolean; query?: string } {
+  const cleaned = cleanQuery(rest);
+  if (!cleaned) return {};
+  if (/^ostatni(?:e|ego|a)?\b/iu.test(cleaned)) return { last: true };
+  for (const [pattern, index] of ORDINAL_INDEX) {
+    if (pattern.test(cleaned)) return { index };
+  }
+  return { query: cleaned };
+}
+
+/** What the message asks to do with the open proposal; null when it is not about adding or removing one exercise. */
 export function draftRequest(text: string): DraftRequest | null {
   const trimmed = text.trim();
   if (trimmed.includes('?') || /pacjent/i.test(trimmed)) return null;
   const created = CREATE.exec(trimmed);
   if (created) return { kind: 'create', query: cleanQuery(created[1] ?? '') };
+  const removed = REMOVE.exec(trimmed);
+  if (removed) {
+    const rest = removed[1] ?? '';
+    if (SEVERAL_EXERCISES.test(rest)) return null;
+    const target = parseRemoveTarget(rest);
+    if (target.index !== undefined || target.last || target.query) {
+      return { kind: 'remove', target };
+    }
+    return null;
+  }
   const added = ADD.exec(trimmed);
   if (!added) return null;
   const rest = added[1] ?? '';
@@ -125,6 +157,51 @@ export function addToDraftReply(
   const request = draftRequest(text);
   if (!request || isAddPatientRequest(text)) return null;
   if (matchPatients(text, patients).kind !== 'none') return null;
+
+  if (request.kind === 'remove') {
+    let targetIndex = -1;
+    if (request.target.last) {
+      targetIndex = draft.exerciseIds.length - 1;
+    } else if (request.target.index !== undefined) {
+      if (request.target.index >= 0 && request.target.index < draft.exerciseIds.length) {
+        targetIndex = request.target.index;
+      }
+    } else if (request.target.query) {
+      const inDraftCatalog = catalog.filter((exercise) => draft.exerciseIds.includes(exercise.id));
+      const [matched] = findByName(request.target.query, inDraftCatalog);
+      if (matched) targetIndex = draft.exerciseIds.indexOf(matched.id);
+    }
+    if (targetIndex < 0) return null;
+    if (draft.exerciseIds.length <= 1) {
+      return {
+        closesDraft: false,
+        reply: {
+          text: 'W zestawie zostało tylko jedno ćwiczenie. Dodaj kolejne przed usunięciem tego albo zamknij kartę.',
+        },
+      };
+    }
+    const removedId = draft.exerciseIds[targetIndex];
+    const removedName = catalog.find((exercise) => exercise.id === removedId)?.name ?? 'Wybrane ćwiczenie';
+    const nextIds = draft.exerciseIds.filter((_, idx) => idx !== targetIndex);
+    const nextItems = draft.items?.filter((item) => item.exerciseId !== removedId);
+    const nextDoses = draft.doses
+      ? Object.fromEntries(Object.entries(draft.doses).filter(([id]) => id !== removedId))
+      : undefined;
+    return {
+      closesDraft: true,
+      reply: {
+        text: `Usunięto z zestawu: ${removedName}. Parametry pozostałych ćwiczeń zostają bez zmian.`,
+        spec: {
+          component: 'SetDraft',
+          ...(draft.patientId ? { patientId: draft.patientId } : {}),
+          ...(draft.note ? { note: draft.note } : {}),
+          ...(nextDoses && Object.keys(nextDoses).length > 0 ? { doses: nextDoses } : {}),
+          ...(nextItems ? { items: nextItems } : {}),
+          exerciseIds: nextIds,
+        },
+      },
+    };
+  }
 
   if (request.kind === 'create') {
     return {

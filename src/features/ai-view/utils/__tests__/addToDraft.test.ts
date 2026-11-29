@@ -144,6 +144,29 @@ describe('addToDraftReply', () => {
     expect(addToDraftReply('dodaj serię do mostka', DRAFT, CATALOG, PATIENTS)).toBeNull();
     expect(addToDraftReply('dodaj Adam Lis adam@example.com', DRAFT, CATALOG, PATIENTS)).toBeNull();
   });
+
+  it('removes items conversationally from an open draft by ordinal or name for 0 credits (SPEC-075 / H-W11)', () => {
+    const twoItemDraft = { ...DRAFT, exerciseIds: ['e-clam', 'e-bridge', 'e-plank'] };
+
+    const firstRemoved = addToDraftReply('usuń pierwsze ćwiczenie', twoItemDraft, CATALOG, PATIENTS);
+    expect(firstRemoved?.closesDraft).toBe(true);
+    expect(firstRemoved?.reply.spec).toMatchObject({
+      component: 'SetDraft',
+      patientId: 'p-tomasz',
+      exerciseIds: ['e-bridge', 'e-plank'],
+    });
+    expect(firstRemoved?.reply.text).toContain('Usunięto z zestawu: Clamshell');
+
+    const lastRemoved = addToDraftReply('wyrzuć ostatnie', twoItemDraft, CATALOG, PATIENTS);
+    expect(lastRemoved?.reply.spec).toMatchObject({ exerciseIds: ['e-clam', 'e-bridge'] });
+
+    const byNameRemoved = addToDraftReply('usuń mostek z otwartego szkicu', twoItemDraft, CATALOG, PATIENTS);
+    expect(byNameRemoved?.reply.spec).toMatchObject({ exerciseIds: ['e-clam', 'e-plank'] });
+
+    const singleOnly = addToDraftReply('usuń pierwsze ćwiczenie', DRAFT, CATALOG, PATIENTS);
+    expect(singleOnly?.closesDraft).toBe(false);
+    expect(singleOnly?.reply.text).toContain('tylko jedno ćwiczenie');
+  });
 });
 
 // Właściciel 18.11: fizjo, który poprawił przerwy i dopisał ćwiczenie, nie może ich stracić.
