@@ -274,3 +274,57 @@ export function parseDispatchReply(rawSpec: unknown, rawText: unknown): Dispatch
   }
   return { text, spec: toChatViewSpec(rawSpec), ...(missingCapability ? { missingCapability } : {}) };
 }
+
+const REFUSAL_PHRASE =
+  /\b(?:tego\s+jeszcze\s+nie\s+umiem|nie\s+(?:umiem|obs[łl]uguj[ęe]|wysy[łl]am|wystawiam|eksportuj[ęe]|prowadz[ęe])|nie\s+ma\s+(?:tej\s+)?funkcji|nie\s+jest\s+(?:to\s+)?obs[łl]ugiwane|poza\s+(?:mo[żz]liwo[śs]ciami|zakresem)|w\s+tym\s+czacie\s+nie\s+(?:da\s+si[ęe]|mo[żz]na))\b/iu;
+
+const CAPABILITY_RULES: ReadonlyArray<{
+  pattern: RegExp;
+  capability: MissingCapability;
+}> = [
+  {
+    pattern: /\b(?:sms|esemes|wiadomo[śs][ćc]\s+(?:tekstow|do\s+pacjenta)|napisz\s+do\s+pacjenta|czat\s+z\s+pacjent)\b/iu,
+    capability: {
+      code: 'patient-messaging-sms',
+      label: 'Wysyłka SMS i wiadomości do pacjenta z poziomu czatu',
+      prefill: 'Chciałbym/chciałabym móc wysłać przypomnienie SMS albo wiadomość do pacjenta bezpośrednio z Fizjoasystenta.',
+    },
+  },
+  {
+    pattern: /\b(?:faktur|paragon|rachunk|p[łl]atno[śs][ćcci]|rozlicze[ńn]|księgow|ksef)\b/iu,
+    capability: {
+      code: 'billing-invoices',
+      label: 'Wystawianie faktur i obsługa rozliczeń z czatu',
+      prefill: 'Potrzebuję możliwości wystawiania faktur lub obsługi rozliczeń pacjentów z poziomu portalu/Fizjoasystenta.',
+    },
+  },
+  {
+    pattern: /\b(?:csv|excel|xlsx|eksport\w*|wyeksport\w*|raport\w*\s+mailem|wy[śs]lij\s+e-?mail\w*)\b/iu,
+    capability: {
+      code: 'export-and-email',
+      label: 'Eksport danych do CSV/Excel i wysyłka raportów e-mailem',
+      prefill: 'Potrzebuję eksportu historii postępów i bólu pacjenta do CSV/Excel oraz wysyłki raportu e-mailem.',
+    },
+  },
+  {
+    pattern: /\b(?:terminarz|grafik\s+wizyt|rezerwacj|um[oó]w\s+wizyt|kalendarz\s+wizyt)\b/iu,
+    capability: {
+      code: 'visit-scheduling',
+      label: 'Zarządzanie grafikiem wizyt z czatu',
+      prefill: 'Chciałbym/chciałabym umawiać i przekładać wizyty pacjentów bezpośrednio przez Fizjoasystenta.',
+    },
+  },
+];
+
+/**
+ * Kliencki detektor zapasowy `FeatureRequestCta` (SPEC-075 / H-W4): gdy model odmówi nieobsługiwanej funkcji
+ * (także obok karty `PatientPeek` / `Clarify`) albo starszy backend nie dołączy `missingCapability`.
+ */
+export function inferMissingCapabilityFromRefusal(
+  requestText: string,
+  replyText?: string
+): MissingCapability | undefined {
+  if (!replyText || !REFUSAL_PHRASE.test(replyText)) return undefined;
+  const combined = `${requestText}\n${replyText}`;
+  return CAPABILITY_RULES.find((rule) => rule.pattern.test(combined))?.capability;
+}

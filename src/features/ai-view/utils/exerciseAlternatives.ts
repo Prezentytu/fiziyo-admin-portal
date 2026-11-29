@@ -136,10 +136,17 @@ const SPECIALIZED_EQUIPMENT_PATTERNS = [
   /stepper/i,
 ];
 
+const TECHNICAL_TAG_PATTERN = /^(?:[0-9a-f]{8}-[0-9a-f-]{13,}|tag[_-]|ex[_-]|\d+$)/i;
+
+/** Ćwiczenia wewnętrznych testów automatycznych (`E2E-...`) nie trafiają do podpowiedzi ani próbki. */
+export function isInternalTestExercise(name: string | null | undefined): boolean {
+  return typeof name === 'string' && /^E2E-/i.test(name.trim());
+}
+
 function tagNames(tags: AlternativeCandidate['mainTags']): string[] {
   return (tags ?? [])
     .map((tag) => (typeof tag === 'string' ? tag : (tag.name ?? '')).trim().toLocaleLowerCase('pl-PL'))
-    .filter(Boolean);
+    .filter((tag) => Boolean(tag) && !TECHNICAL_TAG_PATTERN.test(tag));
 }
 
 function meaningfulNameWords(name: string): string[] {
@@ -256,7 +263,7 @@ export function findAlternatives<T extends AlternativeCandidate>(
 
   const excluded = new Set([exercise.id, ...excludeIds]);
   return pool
-    .filter((candidate) => !excluded.has(candidate.id))
+    .filter((candidate) => !excluded.has(candidate.id) && !isInternalTestExercise(candidate.name))
     .map((candidate) => {
       // Poziom 1: tagi (najwyższa waga).
       const mainScore = tagNames(candidate.mainTags).filter((tag) => mainTags.has(tag)).length * 12;
@@ -303,4 +310,41 @@ export function findAlternatives<T extends AlternativeCandidate>(
     )
     .slice(0, limit)
     .map(({ candidate }) => candidate);
+}
+
+/** Czy wśród kandydatów lokalnych istnieje choć jedno mocne dopasowanie (tag lub zgodna okolica anatomiczna). */
+export function hasStrongAlternative(
+  exercise: AlternativeCandidate,
+  candidates: readonly AlternativeCandidate[]
+): boolean {
+  if (candidates.length === 0) return false;
+  const mainTags = new Set(tagNames(exercise.mainTags));
+  const explicitRegions = normalizedExplicitRegions(exercise);
+  const sourceRegions = matchFamilies(combinedTokens(exercise), ANATOMICAL_REGIONS);
+  return candidates.some((candidate) => {
+    const sharedMainTag = tagNames(candidate.mainTags).some((tag) => mainTags.has(tag));
+    if (sharedMainTag) return true;
+    const candidateExplicitRegions = normalizedExplicitRegions(candidate);
+    if (countOverlap(explicitRegions, candidateExplicitRegions) > 0) return true;
+    return countOverlap(sourceRegions, matchFamilies(combinedTokens(candidate), ANATOMICAL_REGIONS)) > 0;
+  });
+}
+
+/** Krótka etykieta powodu zaproponowania zamiennika na karcie szkicu (SPEC-075 / H-W3). */
+export function alternativeReason(
+  source: AlternativeCandidate,
+  candidate: AlternativeCandidate
+): string | null {
+  const sourceRegions = matchFamilies(combinedTokens(source), ANATOMICAL_REGIONS);
+  const candidateRegions = matchFamilies(combinedTokens(candidate), ANATOMICAL_REGIONS);
+  const explicitOverlap = countOverlap(normalizedExplicitRegions(source), normalizedExplicitRegions(candidate)) > 0;
+  const regionOverlap = explicitOverlap || countOverlap(sourceRegions, candidateRegions) > 0;
+  if (regionOverlap) return 'Ta sama okolica';
+  const sharedName = countSharedStems(meaningfulNameWords(source.name), meaningfulNameWords(candidate.name)) > 0;
+  if (sharedName) return 'Podobny ruch';
+  if (tagNames(source.mainTags).some((tag) => tagNames(candidate.mainTags).includes(tag))) return 'Ten sam tag';
+  if (!requiresSpecializedEquipment(candidate.equipment) && requiresSpecializedEquipment(source.equipment)) {
+    return 'Bez sprzętu spec.';
+  }
+  return null;
 }

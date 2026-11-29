@@ -229,6 +229,7 @@ export function useChatThread({
               source: reply.source,
               creditsUsed: reply.creditsUsed,
               fallbackReason: showFallback ? reply.fallbackReason : undefined,
+              ...(reply.missingCapability ? { missingCapability: reply.missingCapability } : {}),
               createdAt: Date.now(),
             },
           ]);
@@ -374,9 +375,28 @@ export function useChatThread({
         if (addition.closesDraft && addition.reply.spec?.component !== 'SetDraft') {
           markChosen(openDraft.messageId, 'create-exercise');
         }
+        const replySpec =
+          addition.reply.spec?.component === 'SetDraft'
+            ? {
+                ...addition.reply.spec,
+                ...(openDraft.spec.baseSetId ? { baseSetId: openDraft.spec.baseSetId } : {}),
+                ...(openDraft.spec.replacesAssignmentId
+                  ? { replacesAssignmentId: openDraft.spec.replacesAssignmentId }
+                  : {}),
+                ...(openDraft.spec.warmupExerciseIds?.length
+                  ? {
+                      warmupExerciseIds: openDraft.spec.warmupExerciseIds.filter((id) =>
+                        addition.reply.spec?.component === 'SetDraft'
+                          ? addition.reply.spec.exerciseIds.includes(id)
+                          : false
+                      ),
+                    }
+                  : {}),
+              }
+            : addition.reply.spec;
         pendingCommandRef.current = undefined;
         pushUser(trimmed);
-        appendAssistant(addition.reply);
+        appendAssistant({ ...addition.reply, ...(replySpec ? { spec: replySpec } : {}) });
         return;
       }
       const catalogContext =
@@ -483,7 +503,7 @@ export function useChatThread({
    */
   const continueForPatient = useCallback(
     async (patientId: string, name: string, command: string) => {
-      const added = `Dodano: ${name}.`;
+      const added = `Dodano: ${name.trim()}.`;
       if (inFlightRef.current) {
         appendAssistant({ text: `${added} Napisz jeszcze raz resztę prośby: „${command}”.` });
         return;
@@ -516,6 +536,7 @@ export function useChatThread({
             source: reply.source,
             creditsUsed: reply.creditsUsed,
             fallbackReason: showFallback ? reply.fallbackReason : undefined,
+            ...(reply.missingCapability ? { missingCapability: reply.missingCapability } : {}),
             createdAt: Date.now(),
           },
         ]);

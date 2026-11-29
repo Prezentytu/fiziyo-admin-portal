@@ -131,4 +131,12 @@ describe('product help routing', () => {
       expect(url.startsWith('https://')).toBe(true);
     }
   });
+
+  it('routes compound intro capabilities + getting started to capabilities-overview and guards patient status lists (SPEC-075)', () => {
+    expect(
+      productHelpFor('Cześć, dopiero zaczynam z FiziYo — co dokładnie potrafisz i od czego zacząć?')?.topic
+    ).toBe('capabilities-overview');
+    expect(productHelpFor('Od czego zacząć ćwiczenia po ACL?')).toBeUndefined();
+    expect(productHelpFor('Kto z moich pacjentów nie ma konta w aplikacji i komu kończy się plan?')).toBeUndefined();
+  });
 });
