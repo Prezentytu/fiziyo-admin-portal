@@ -7,10 +7,17 @@ export const CLOSE_ONES_PROFILES_FEATURE_FLAG = 'closeOnesProfiles';
 
 export const FEATURE_DISABLED = 'FEATURE_DISABLED';
 export const BIRTH_YEAR_MONTH_INVALID = 'BIRTH_YEAR_MONTH_INVALID';
+export const PROFILE_NOT_FOUND = 'PROFILE_NOT_FOUND';
+export const CARE_INVALID_INPUT = 'CARE_INVALID_INPUT';
 
 export const FEATURE_DISABLED_MESSAGE =
   'Pacjenci na koncie bliskiej osoby nie są jeszcze włączeni dla tego gabinetu.';
 export const BIRTH_YEAR_MONTH_INVALID_MESSAGE = 'Wpisz rok i miesiąc w formacie RRRR-MM, nie z przyszłości.';
+export const PROFILE_NOT_FOUND_MESSAGE =
+  'Temu pacjentowi nie można wskazać konta: ma własne logowanie albo właściciel konta już się zgodził.';
+export const CARE_INVALID_INPUT_MESSAGE = 'Podaj poprawny e-mail konta.';
+/** Ten sam komunikat niezależnie od tego, czy pod e-mailem jest konto. */
+export const ACCOUNT_OWNER_REQUESTED_MESSAGE = 'Wysłaliśmy prośbę o zgodę. Pacjent czeka na zgodę właściciela konta.';
 
 const BIRTH_YEAR_MONTH = /^(\d{4})-(\d{2})$/;
 const MIN_BIRTH_YEAR = 1900;
@@ -60,15 +67,33 @@ export function isMinorByBirthYearMonth(birthYearMonth: string | null | undefine
 export type AccountOwnerState =
   | { kind: 'none' }
   | { kind: 'awaiting' }
+  /** Właściciel odrzucił profil; pacjent nie ma konta, na którym ćwiczy, dopóki gabinet nie wskaże innego. */
+  | { kind: 'declined'; declinedAt: string }
   | { kind: 'active'; owner: CarePerson; acceptedAt: string };
 
 export function resolveAccountOwnerState(patient: {
   accountOwner?: CarePerson | null;
   accountOwnerAcceptedAt?: string | null;
+  accountOwnerDeclinedAt?: string | null;
 } | null | undefined): AccountOwnerState {
-  if (!patient?.accountOwner) return { kind: 'none' };
+  if (!patient?.accountOwner) {
+    return patient?.accountOwnerDeclinedAt ? { kind: 'declined', declinedAt: patient.accountOwnerDeclinedAt } : { kind: 'none' };
+  }
   if (!patient.accountOwnerAcceptedAt) return { kind: 'awaiting' };
   return { kind: 'active', owner: patient.accountOwner, acceptedAt: patient.accountOwnerAcceptedAt };
+}
+
+/**
+ * Czy gabinet może wskazać konto bliskiej osoby (`setPatientAccountOwner`): po odmowie, przed zgodą (pomyłka w
+ * e-mailu) albo dla pacjenta bez konta i bez e-maila. Backend sprawdza to samo i odmawia `PROFILE_NOT_FOUND`.
+ */
+export function canPointAccountOwner(
+  state: AccountOwnerState,
+  patient: { isShadowUser?: boolean | null; email?: string | null }
+): boolean {
+  if (state.kind === 'active') return false;
+  if (patient.isShadowUser !== true || patient.email) return false;
+  return true;
 }
 
 /** Id wykonań zapisanych z innego konta niż pacjent (token profilu zapisuje właściciela). */
@@ -86,5 +111,7 @@ export function closeOnesErrorMessage(error: unknown): string | null {
   const code = getGraphQLErrorCode(error);
   if (code === FEATURE_DISABLED) return FEATURE_DISABLED_MESSAGE;
   if (code === BIRTH_YEAR_MONTH_INVALID) return getGraphQLErrorMessage(error, BIRTH_YEAR_MONTH_INVALID_MESSAGE);
+  if (code === PROFILE_NOT_FOUND) return PROFILE_NOT_FOUND_MESSAGE;
+  if (code === CARE_INVALID_INPUT) return getGraphQLErrorMessage(error, CARE_INVALID_INPUT_MESSAGE);
   return null;
 }

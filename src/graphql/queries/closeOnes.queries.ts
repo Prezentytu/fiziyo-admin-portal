@@ -7,6 +7,7 @@ export const GET_PATIENT_ACCOUNT_OWNER_QUERY = gql`
       id
       birthYearMonth
       accountOwnerAcceptedAt
+      accountOwnerDeclinedAt
       accountOwner {
         userId
         displayName

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useMutation } from '@apollo/client/react';
 import { toast } from 'sonner';
-import { Clock, Loader2, Pencil, Users } from 'lucide-react';
+import { Clock, Loader2, Pencil, UserX, Users } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,6 +18,7 @@ import {
   type AccountOwnerState,
 } from './utils/closeOnes';
 import { getGraphQLErrorMessage } from './utils/patientConsent';
+import { PointAccountOwnerForm } from './PointAccountOwnerForm';
 import { polishPlural } from '@/utils/polishPlural';
 
 interface PatientCloseOnesSectionProps {
@@ -25,6 +26,8 @@ interface PatientCloseOnesSectionProps {
   readonly organizationId: string;
   readonly state: AccountOwnerState;
   readonly birthYearMonth: string | null;
+  /** `canPointAccountOwner`: the clinic may point (another) close person's account. */
+  readonly canPointOwner: boolean;
   readonly onSaved: () => void;
 }
 
@@ -44,8 +47,15 @@ export function PatientCloseOnesSection({
   organizationId,
   state,
   birthYearMonth,
+  canPointOwner,
   onSaved,
 }: PatientCloseOnesSectionProps) {
+  const [isPointingOwner, setIsPointingOwner] = useState(false);
+  // After a request the backend may still report no owner (no account under that e-mail yet); the screen
+  // shows „czeka na zgodę” either way, so it never tells whether the account exists.
+  const [ownerRequested, setOwnerRequested] = useState(false);
+  const shownState: AccountOwnerState =
+    ownerRequested && (state.kind === 'none' || state.kind === 'declined') ? { kind: 'awaiting' } : state;
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [fieldError, setFieldError] = useState<string | null>(null);
@@ -88,12 +98,33 @@ export function PatientCloseOnesSection({
     >
       <SectionHeader
         id="patient-close-ones-heading"
-        title={state.kind === 'none' ? 'Wiek pacjenta' : 'Konto, na którym ćwiczy'}
+        title={shownState.kind === 'none' && !canPointOwner ? 'Wiek pacjenta' : 'Konto, na którym ćwiczy'}
         className="[&>h2]:text-[20px] [&>h2]:leading-[25px]"
       />
 
       <div className="flex flex-col divide-y-[0.5px] divide-separator rounded-card bg-grouped-tertiary">
-        {state.kind === 'awaiting' && (
+        {shownState.kind === 'declined' && (
+          <div className="flex items-start gap-3 p-4" data-testid="patient-close-ones-declined">
+            <UserX className="mt-0.5 h-5 w-5 shrink-0 text-status-danger" aria-hidden="true" />
+            <div className="flex flex-col gap-0.5">
+              <span className="text-[15px] font-semibold text-foreground">Bliska osoba nie zgodziła się na profil</span>
+              <span className="text-[13px] text-label-secondary">
+                Pacjent nie ma teraz konta, na którym ćwiczy. Wskaż inne konto, żeby dostał plan w aplikacji.
+              </span>
+            </div>
+          </div>
+        )}
+
+        {shownState.kind === 'none' && canPointOwner && !isPointingOwner && (
+          <div className="flex items-start gap-3 p-4" data-testid="patient-close-ones-no-account">
+            <Users className="mt-0.5 h-5 w-5 shrink-0 text-label-secondary" aria-hidden="true" />
+            <span className="text-[13px] text-label-secondary">
+              Pacjent nie ma kontaktu ani konta. Może ćwiczyć na koncie bliskiej osoby.
+            </span>
+          </div>
+        )}
+
+        {shownState.kind === 'awaiting' && (
           <div className="flex items-start gap-3 p-4" data-testid="patient-close-ones-awaiting">
             <Clock className="mt-0.5 h-5 w-5 shrink-0 text-status-warning" aria-hidden="true" />
             <div className="flex flex-col gap-0.5">
@@ -105,20 +136,47 @@ export function PatientCloseOnesSection({
           </div>
         )}
 
-        {state.kind === 'active' && (
+        {canPointOwner && shownState.kind !== 'active' && (
+          <div className="flex flex-wrap items-center gap-3 p-4">
+            {isPointingOwner ? (
+              <PointAccountOwnerForm
+                patientId={patientId}
+                organizationId={organizationId}
+                onCancel={() => setIsPointingOwner(false)}
+                onRequested={() => {
+                  setIsPointingOwner(false);
+                  setOwnerRequested(true);
+                  onSaved();
+                }}
+              />
+            ) : (
+              <Button
+                type="button"
+                variant={shownState.kind === 'declined' ? 'default' : 'secondary'}
+                size="sm"
+                onClick={() => setIsPointingOwner(true)}
+                data-testid="patient-close-ones-point-owner-btn"
+              >
+                {shownState.kind === 'none' ? 'Wskaż konto bliskiej osoby' : 'Wskaż inne konto'}
+              </Button>
+            )}
+          </div>
+        )}
+
+        {shownState.kind === 'active' && (
           <div className="flex items-start gap-3 p-4" data-testid="patient-close-ones-owner">
             <span
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-fill-tertiary text-[14px] font-semibold text-label-secondary"
               aria-hidden="true"
             >
-              {state.owner.initials || <Users className="h-4 w-4" />}
+              {shownState.owner.initials || <Users className="h-4 w-4" />}
             </span>
             <div className="flex min-w-0 flex-col gap-0.5">
               <span className="truncate text-[15px] font-semibold text-foreground" data-testid="patient-close-ones-owner-name">
-                {state.owner.displayName}
+                {shownState.owner.displayName}
               </span>
               <span className="text-[13px] text-label-secondary">
-                Właściciel konta zgodził się {formatAcceptedAt(state.acceptedAt)}. Przypomnienia trafiają na to konto.
+                Właściciel konta zgodził się {formatAcceptedAt(shownState.acceptedAt)}. Przypomnienia trafiają na to konto.
               </span>
             </div>
           </div>

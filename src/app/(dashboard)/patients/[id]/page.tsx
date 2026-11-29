@@ -56,6 +56,7 @@ import { useTherapistNoteStamps } from '@/features/patients/hooks/useTherapistNo
 import { useAssignmentPrerequisites } from '@/features/patients/hooks/useAssignmentPrerequisites';
 import { usePatientAccountOwner } from '@/features/patients/hooks/usePatientAccountOwner';
 import { PatientCloseOnesSection } from '@/features/patients/PatientCloseOnesSection';
+import { canPointAccountOwner } from '@/features/patients/utils/closeOnes';
 import type { OrganizationPatientsResponse, UserByIdResponse } from '@/types/apollo';
 
 // Dialogs
@@ -618,6 +619,7 @@ export default function PatientDetailPage({ params }: PatientDetailPageProps) {
           organizationId={organizationId}
           state={closeOnes.state}
           birthYearMonth={closeOnes.birthYearMonth}
+          canPointOwner={canPointAccountOwner(closeOnes.state, patient)}
           onSaved={() => void closeOnes.refetch().catch(() => undefined)}
         />
       )}

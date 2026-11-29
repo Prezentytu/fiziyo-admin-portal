@@ -38,3 +38,13 @@ export const SET_PATIENT_BIRTH_YEAR_MONTH_MUTATION = gql`
     setPatientBirthYearMonth(patientId: $patientId, organizationId: $organizationId, birthYearMonth: $birthYearMonth)
   }
 `;
+
+/**
+ * Gabinet wskazuje konto bliskiej osoby po odmowie właściciela albo pacjentowi bez kontaktu. Zawsze `true`,
+ * także gdy pod e-mailem nie ma konta: odpowiedź nie zdradza, czy konto istnieje.
+ */
+export const SET_PATIENT_ACCOUNT_OWNER_MUTATION = gql`
+  mutation SetPatientAccountOwner($patientId: String!, $organizationId: String!, $accountOwnerEmail: String!) {
+    setPatientAccountOwner(patientId: $patientId, organizationId: $organizationId, accountOwnerEmail: $accountOwnerEmail)
+  }
+`;

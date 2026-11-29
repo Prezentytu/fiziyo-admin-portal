@@ -118,6 +118,8 @@ export interface PatientAccountOwnerData {
     id: string;
     birthYearMonth?: string | null;
     accountOwnerAcceptedAt?: string | null;
+    /** Właściciel konta odrzucił profil; gabinet może wskazać inne konto (`setPatientAccountOwner`). */
+    accountOwnerDeclinedAt?: string | null;
     accountOwner?: CarePerson | null;
   } | null;
 }
@@ -154,4 +156,14 @@ export interface SetPatientBirthYearMonthVariables {
   patientId: string;
   organizationId: string;
   birthYearMonth: string | null;
+}
+
+export interface SetPatientAccountOwnerData {
+  setPatientAccountOwner: boolean;
+}
+
+export interface SetPatientAccountOwnerVariables {
+  patientId: string;
+  organizationId: string;
+  accountOwnerEmail: string;
 }

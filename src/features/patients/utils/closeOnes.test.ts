@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import {
   BIRTH_YEAR_MONTH_INVALID_MESSAGE,
   FEATURE_DISABLED_MESSAGE,
+  PROFILE_NOT_FOUND_MESSAGE,
   ageFromBirthYearMonth,
+  canPointAccountOwner,
   closeOnesErrorMessage,
   isMinorByBirthYearMonth,
   parseBirthYearMonth,
@@ -66,10 +68,35 @@ describe('resolveAccountOwnerState', () => {
     expect(resolveAccountOwnerState({ accountOwner: owner, accountOwnerAcceptedAt: null })).toEqual({ kind: 'awaiting' });
   });
 
+  it('is declined when the owner refused the profile', () => {
+    expect(resolveAccountOwnerState({ accountOwner: null, accountOwnerDeclinedAt: '2026-11-29T08:00:00Z' })).toEqual({
+      kind: 'declined',
+      declinedAt: '2026-11-29T08:00:00Z',
+    });
+  });
+
   it('shows the owner after consent', () => {
     expect(
       resolveAccountOwnerState({ accountOwner: owner, accountOwnerAcceptedAt: '2026-11-28T10:00:00Z' })
     ).toEqual({ kind: 'active', owner, acceptedAt: '2026-11-28T10:00:00Z' });
+  });
+});
+
+describe('canPointAccountOwner', () => {
+  const noLogin = { isShadowUser: true, email: '' };
+
+  it('allows a patient without login and e-mail unless the owner already accepted', () => {
+    expect(canPointAccountOwner({ kind: 'declined', declinedAt: 'x' }, noLogin)).toBe(true);
+    expect(canPointAccountOwner({ kind: 'awaiting' }, noLogin)).toBe(true);
+    expect(canPointAccountOwner({ kind: 'none' }, noLogin)).toBe(true);
+    expect(
+      canPointAccountOwner({ kind: 'active', owner: { userId: 'o', displayName: 'Ania', initials: 'A' }, acceptedAt: 'x' }, noLogin)
+    ).toBe(false);
+  });
+
+  it('refuses a patient with own e-mail or own login', () => {
+    expect(canPointAccountOwner({ kind: 'none' }, { isShadowUser: true, email: 'jan@example.pl' })).toBe(false);
+    expect(canPointAccountOwner({ kind: 'none' }, { isShadowUser: false, email: '' })).toBe(false);
   });
 });
 
@@ -96,6 +123,11 @@ describe('closeOnesErrorMessage', () => {
       errors: [{ message: 'Data z przyszłości', extensions: { code: 'BIRTH_YEAR_MONTH_INVALID' } }],
     });
     expect(closeOnesErrorMessage(error)).toBe('Data z przyszłości');
+  });
+
+  it('maps PROFILE_NOT_FOUND to a clinic-side explanation', () => {
+    const error = new CombinedGraphQLErrors({ errors: [{ message: 'x', extensions: { code: 'PROFILE_NOT_FOUND' } }] });
+    expect(closeOnesErrorMessage(error)).toBe(PROFILE_NOT_FOUND_MESSAGE);
   });
 
   it('returns null for other errors', () => {
