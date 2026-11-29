@@ -54,6 +54,8 @@ import { resolveAssignmentDisplayStatus } from '@/features/patients/utils/assign
 import { usePatientTherapyActions } from '@/features/patients/hooks/usePatientTherapyActions';
 import { useTherapistNoteStamps } from '@/features/patients/hooks/useTherapistNoteStamps';
 import { useAssignmentPrerequisites } from '@/features/patients/hooks/useAssignmentPrerequisites';
+import { usePatientAccountOwner } from '@/features/patients/hooks/usePatientAccountOwner';
+import { PatientCloseOnesSection } from '@/features/patients/PatientCloseOnesSection';
 import type { OrganizationPatientsResponse, UserByIdResponse } from '@/types/apollo';
 
 // Dialogs
@@ -123,6 +125,8 @@ export default function PatientDetailPage({ params }: PatientDetailPageProps) {
   } = useQuery(GET_USER_BY_ID_QUERY, {
     variables: { id },
   });
+
+  const closeOnes = usePatientAccountOwner(id);
 
   // Get patient assignments
   const {
@@ -608,6 +612,16 @@ export default function PatientDetailPage({ params }: PatientDetailPageProps) {
         )}
       </div>
 
+      {closeOnes.enabled && organizationId && (
+        <PatientCloseOnesSection
+          patientId={patient.id}
+          organizationId={organizationId}
+          state={closeOnes.state}
+          birthYearMonth={closeOnes.birthYearMonth}
+          onSaved={() => void closeOnes.refetch().catch(() => undefined)}
+        />
+      )}
+
       <PatientRewardPanel patientId={id} />
 
       <section aria-labelledby="patient-activity-heading" className="flex flex-col gap-2 border-t-[0.5px] border-separator pt-7">
@@ -624,6 +638,10 @@ export default function PatientDetailPage({ params }: PatientDetailPageProps) {
           onEditPlan={therapyActions.handleEditPlan}
           onSendMessage={therapyActions.handleSendMessage}
           onSendPraise={therapyActions.handleSendPraise}
+          recordedByOthers={closeOnes.recordedByOthers}
+          recordedByLabel={
+            closeOnes.state.kind === 'active' ? `Zapisane z konta: ${closeOnes.state.owner.displayName}` : undefined
+          }
         />
       </section>
 

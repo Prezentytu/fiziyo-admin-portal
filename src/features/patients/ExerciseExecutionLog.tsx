@@ -1,6 +1,6 @@
 'use client';
 
-import { Clock, Dumbbell } from 'lucide-react';
+import { Clock, Dumbbell, Users } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { formatDateWithTime } from '@/lib/therapyStatus';
@@ -12,6 +12,9 @@ interface ExerciseExecutionLogProps {
   readonly progress: ExerciseProgressData[];
   readonly maxItems?: number;
   readonly className?: string;
+  /** SPEC-067: ids of executions saved from another account (the one the patient exercises on). */
+  readonly recordedByOthers?: ReadonlySet<string>;
+  readonly recordedByLabel?: string;
 }
 
 function formatSeconds(value?: number | null): string | null {
@@ -31,7 +34,13 @@ function formatScaleMetric(label: string, formatted: string | null): string | nu
   return formatted ? `${label}: ${formatted}` : null;
 }
 
-export function ExerciseExecutionLog({ progress, maxItems = 8, className }: ExerciseExecutionLogProps) {
+export function ExerciseExecutionLog({
+  progress,
+  maxItems = 8,
+  className,
+  recordedByOthers,
+  recordedByLabel = 'Zapisane z konta bliskiej osoby',
+}: ExerciseExecutionLogProps) {
   const executions = progress
     .filter((item) => item.status === 'completed' && item.completedAt)
     .sort((a, b) => new Date(b.completedAt!).getTime() - new Date(a.completedAt!).getTime())
@@ -79,6 +88,15 @@ export function ExerciseExecutionLog({ progress, maxItems = 8, className }: Exer
                       <Clock className="h-3 w-3" />
                       {formatDateWithTime(new Date(execution.completedAt!))}
                     </div>
+                    {recordedByOthers?.has(execution.id) && (
+                      <div
+                        className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"
+                        data-testid="patient-execution-recorded-by-owner"
+                      >
+                        <Users className="h-3 w-3" aria-hidden="true" />
+                        {recordedByLabel}
+                      </div>
+                    )}
                   </div>
                 </div>
 

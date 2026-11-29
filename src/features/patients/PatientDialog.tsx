@@ -8,10 +8,20 @@ import { UserPlus, CheckCircle2, Send, UserPlus2, X, Sparkles } from 'lucide-rea
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { UnifiedPatientInput, type CreatePatientOutcome, type PatientFormValues } from './UnifiedPatientInput';
 import { AssignmentWizard } from '@/features/assignment/AssignmentWizard';
 import { CREATE_SHADOW_PATIENT_MUTATION } from '@/graphql/mutations/users.mutations';
+import { CREATE_CLOSE_ONE_PATIENT_MUTATION } from '@/graphql/mutations/closeOnes.mutations';
+import type { CreateCloseOnePatientData, CreateCloseOnePatientVariables } from '@/graphql/types/user.types';
+import { useMeFeature } from '@/hooks/useMeFeature';
+import { CloseOnePatientForm, type CloseOnePatientOutcome, type CloseOnePatientValues } from './CloseOnePatientForm';
+import {
+  BIRTH_YEAR_MONTH_INVALID,
+  CLOSE_ONES_PROFILES_FEATURE_FLAG,
+  closeOnesErrorMessage,
+} from './utils/closeOnes';
 import { formatPatientPhone, patientCreateRefetchQueries } from './utils/shadowPatient';
 import { PATIENT_INVITE_REQUIRED, getGraphQLErrorCode, getGraphQLErrorMessage } from './utils/patientConsent';
 import { patientUnderOtherTherapistMessage } from './utils/patientCareAccess';
@@ -25,6 +35,8 @@ interface CreatedPatient {
   email?: string;
   firstName?: string;
   lastName?: string;
+  /** SPEC-067: profile on a close person's account, waiting for the owner's consent. */
+  awaitingAccountOwner?: boolean;
 }
 
 interface PatientDialogProps {
@@ -53,6 +65,9 @@ export function PatientDialog({
   const [createdPatient, setCreatedPatient] = useState<CreatedPatient | null>(null);
   const [showAssignWizard, setShowAssignWizard] = useState(false);
   const [showSuccessAnimation, setShowSuccessAnimation] = useState(false);
+  const closeOnesProfilesEnabled = useMeFeature(CLOSE_ONES_PROFILES_FEATURE_FLAG);
+  const [onCloseOneAccount, setOnCloseOneAccount] = useState(false);
+  const isCloseOneMode = closeOnesProfilesEnabled && onCloseOneAccount;
 
   const handleCloseAttempt = useCallback(() => {
     if (formIsDirty && !createdPatient) {
@@ -81,6 +96,7 @@ export function PatientDialog({
   }, [onOpenChange, onSuccess]);
 
   const handleAddAnother = useCallback(() => {
+    setOnCloseOneAccount(false);
     setCreatedPatient(null);
     setFormIsDirty(false);
     setShowSuccessAnimation(false);
@@ -93,6 +109,7 @@ export function PatientDialog({
   // Reset state when dialog closes
   React.useEffect(() => {
     if (!open) {
+      setOnCloseOneAccount(false);
       setFormIsDirty(false);
       setCreatedPatient(null);
       setShowSuccessAnimation(false);
@@ -105,6 +122,63 @@ export function PatientDialog({
   const [createPatient, { loading }] = useMutation(CREATE_SHADOW_PATIENT_MUTATION, {
     refetchQueries: shouldRefetchAfterCreate ? patientCreateRefetchQueries(organizationId, therapistId) : [],
   });
+
+  const [createCloseOnePatient, { loading: closeOneLoading }] = useMutation<
+    CreateCloseOnePatientData,
+    CreateCloseOnePatientVariables
+  >(CREATE_CLOSE_ONE_PATIENT_MUTATION, {
+    refetchQueries: shouldRefetchAfterCreate ? patientCreateRefetchQueries(organizationId, therapistId) : [],
+  });
+
+  const handleCreateCloseOnePatient = async (values: CloseOnePatientValues): Promise<CloseOnePatientOutcome> => {
+    try {
+      const result = await createCloseOnePatient({
+        variables: {
+          firstName: values.firstName,
+          lastName: values.lastName,
+          organizationId,
+          clinicId: clinicId || null,
+          contextLabel: null,
+          accountOwnerEmail: values.accountOwnerEmail,
+          birthYearMonth: values.birthYearMonth,
+        },
+      });
+      const patient = result.data?.createShadowPatient;
+      if (!patient) throw new Error('Nie udało się utworzyć pacjenta');
+      const fullname = patient.fullname || `${values.firstName} ${values.lastName}`;
+
+      if (embeddedMode === 'assignment') {
+        onPatientCreated?.({ id: patient.id, name: fullname, isShadowUser: true });
+        setCreatedPatient(null);
+        setFormIsDirty(false);
+        setShowSuccessAnimation(false);
+        onOpenChange(false);
+        onSuccess?.();
+        toast.success('Pacjent dodany, czeka na zgodę właściciela konta');
+        return { status: 'created' };
+      }
+
+      setShowSuccessAnimation(true);
+      setCreatedPatient({
+        id: patient.id,
+        fullname,
+        firstName: values.firstName,
+        lastName: values.lastName,
+        awaitingAccountOwner: !patient.accountOwnerAcceptedAt,
+      });
+      setFormIsDirty(false);
+      return { status: 'created' };
+    } catch (error) {
+      const message = closeOnesErrorMessage(error);
+      if (message && getGraphQLErrorCode(error) === BIRTH_YEAR_MONTH_INVALID) {
+        return { status: 'birth-invalid', message };
+      }
+      const refusal = message ?? patientUnderOtherTherapistMessage(error);
+      if (!refusal) console.error('Błąd podczas dodawania pacjenta na koncie bliskiej osoby:', error);
+      toast.error(refusal ?? getGraphQLErrorMessage(error, 'Nie udało się dodać pacjenta'));
+      return { status: 'failed' };
+    }
+  };
 
   // Handler for new patient creation (from SmartPatientLookup form mode)
   const handleCreateNewPatient = async (values: PatientFormValues): Promise<CreatePatientOutcome> => {
@@ -294,6 +368,15 @@ export function PatientDialog({
                   Pacjent dodany!
                 </h2>
                 <p className="text-lg text-muted-foreground">{createdPatient.fullname}</p>
+                {createdPatient.awaitingAccountOwner && (
+                  <p
+                    className="mx-auto max-w-sm pt-2 text-sm text-muted-foreground"
+                    data-testid="patient-dialog-awaiting-owner-note"
+                  >
+                    Czeka na zgodę właściciela konta. Dostanie pytanie w aplikacji FiziYo; plan możesz przypisać już
+                    teraz.
+                  </p>
+                )}
               </div>
 
               {/* Next Steps */}
@@ -353,23 +436,56 @@ export function PatientDialog({
                       Nowy pacjent
                     </DialogTitle>
                     <DialogDescription className="text-sm">
-                      Podaj email lub telefon, aby znaleźć lub dodać pacjenta
+                      {isCloseOneMode
+                        ? 'Pacjent bez własnego telefonu ćwiczy na koncie bliskiej osoby'
+                        : 'Podaj email lub telefon, aby znaleźć lub dodać pacjenta'}
                     </DialogDescription>
                   </div>
                 </div>
               </DialogHeader>
 
-              <div className="p-8">
-                <UnifiedPatientInput
-                  organizationId={organizationId}
-                  therapistId={therapistId}
-                  clinicId={clinicId}
-                  onSuccess={handleLookupSuccess}
-                  onCreateNewPatient={handleCreateNewPatient}
-                  onCancel={handleCloseAttempt}
-                  isLoading={loading}
-                  onDirtyChange={setFormIsDirty}
-                />
+              <div className="p-8 space-y-6">
+                {closeOnesProfilesEnabled && (
+                  <label
+                    htmlFor="patient-close-one-toggle"
+                    className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-border/60 bg-surface-light p-4"
+                  >
+                    <span className="flex flex-col gap-0.5">
+                      <span className="text-sm font-medium text-foreground">Pacjent ćwiczy na koncie bliskiej osoby</span>
+                      <span className="text-xs text-muted-foreground">
+                        Dziecko, starszy rodzic albo partner bez własnego telefonu
+                      </span>
+                    </span>
+                    <Switch
+                      id="patient-close-one-toggle"
+                      checked={onCloseOneAccount}
+                      onCheckedChange={(checked) => {
+                        setOnCloseOneAccount(checked);
+                        setFormIsDirty(false);
+                      }}
+                      data-testid="patient-close-one-toggle"
+                    />
+                  </label>
+                )}
+                {isCloseOneMode ? (
+                  <CloseOnePatientForm
+                    onSubmit={handleCreateCloseOnePatient}
+                    onCancel={handleCloseAttempt}
+                    isLoading={closeOneLoading}
+                    onDirtyChange={setFormIsDirty}
+                  />
+                ) : (
+                  <UnifiedPatientInput
+                    organizationId={organizationId}
+                    therapistId={therapistId}
+                    clinicId={clinicId}
+                    onSuccess={handleLookupSuccess}
+                    onCreateNewPatient={handleCreateNewPatient}
+                    onCancel={handleCloseAttempt}
+                    isLoading={loading}
+                    onDirtyChange={setFormIsDirty}
+                  />
+                )}
               </div>
             </>
           )}
