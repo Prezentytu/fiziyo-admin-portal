@@ -49,7 +49,7 @@ function Fact({ label, value, testId }: { readonly label: string; readonly value
 }
 
 function PatientFacts({ patient }: { readonly patient: ChatPatient }) {
-  const { organizationId, appendExchange } = useChatSession();
+  const { organizationId, appendExchange, sendMessage, isBusy } = useChatSession();
   const { data: adherence, loading: adherenceLoading } = useQuery<AdherenceResponse>(
     GET_PATIENT_WEEKLY_ADHERENCE_QUERY,
     {
@@ -123,6 +123,22 @@ function PatientFacts({ patient }: { readonly patient: ChatPatient }) {
         />
       </div>
       <div className="flex flex-wrap gap-2">
+        {(maxPain || activity.hasPatientSignal) && planFacts.set !== 'brak aktywnego planu' && (
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={isBusy}
+            onClick={() =>
+              sendMessage(
+                `Sprawdź ostatnie zgłoszenie pacjenta ${patient.name} (${activity.label}) i zaproponuj modyfikację aktywnego planu.`
+              )
+            }
+            data-testid="common-chat-context-adjust-btn"
+          >
+            Dostosuj plan
+          </Button>
+        )}
         <Button
           size="sm"
           onClick={() =>

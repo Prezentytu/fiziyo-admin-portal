@@ -58,7 +58,10 @@ export function FeatureRequestCta({ capability, testId }: FeatureRequestCtaProps
       <span className="flex min-w-0 items-center gap-2 text-foreground">
         <Lightbulb className="h-4 w-4 shrink-0 text-tint" aria-hidden="true" />
         <span className="truncate">
-          Brakuje tej funkcji w FiziYo? <b className="font-semibold">{capability.label}</b>
+          Brakuje tej funkcji w FiziYo?{' '}
+          <b className="font-semibold">
+            {capability.code === 'other-feature-request' ? 'Zaproponuj usprawnienie' : capability.label}
+          </b>
         </span>
       </span>
       <div className="flex flex-wrap items-center gap-1.5">

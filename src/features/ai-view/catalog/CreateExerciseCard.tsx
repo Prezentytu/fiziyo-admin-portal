@@ -400,12 +400,12 @@ export function CreateExerciseCard({ spec, testId, messageId, chosen }: CardProp
                 className="h-4 w-4 accent-tint"
                 data-testid={`${testId}-include-image-checkbox`}
               />
-              <span>Dołącz grafikę AI (−{EXERCISE_IMAGE_CREDITS} kredytów)</span>
+              <span>Dołącz grafikę AI (+{EXERCISE_IMAGE_CREDITS} kredytów)</span>
             </label>
             <p className="text-[13px] text-label-tertiary" data-testid={`${testId}-credits-hint`}>
               {includeImage
-                ? `Łącznie: ${EXERCISE_FULL_CREDITS} kredytów AI (opis i parametry: ${EXERCISE_TEXT_CREDITS}, grafika: ${EXERCISE_IMAGE_CREDITS}). `
-                : `Opis i parametry: ${EXERCISE_TEXT_CREDITS} kredyty AI. Grafikę (−${EXERCISE_IMAGE_CREDITS} kredytów) możesz dogenerować później jednym kliknięciem. `}
+                ? `Razem: ${EXERCISE_FULL_CREDITS} kredytów AI (${EXERCISE_TEXT_CREDITS} za opis i parametry + ${EXERCISE_IMAGE_CREDITS} za grafikę). `
+                : `Opis i parametry: ${EXERCISE_TEXT_CREDITS} kredyty AI. Grafikę (+${EXERCISE_IMAGE_CREDITS} kredytów) możesz dogenerować później jednym kliknięciem. `}
               <button
                 type="button"
                 onClick={draftAi.showAll}

@@ -80,6 +80,8 @@ export function useChatThread({
     [getLiveDraft]
   );
   const [isBusy, setIsBusy] = useState(false);
+  const [thinkingSteps, setThinkingSteps] = useState<string[]>([]);
+  const thinkingStepsRef = useRef<string[]>([]);
   const [threadScope, setThreadScope] = useState(scopeKey);
   const sessionRef = useRef<{ scopeKey: string; id: string } | undefined>(undefined);
   const hasNotifiedFallbackRef = useRef(false);
@@ -104,6 +106,8 @@ export function useChatThread({
     setThreadScope(scopeKey);
     setMessages([]);
     setIsBusy(false);
+    setThinkingSteps([]);
+    thinkingStepsRef.current = [];
   }
 
   // Whatever is in flight belongs to the previous conversation from now on.
@@ -116,6 +120,22 @@ export function useChatThread({
     pendingCommandRef.current = undefined;
     heldRef.current = undefined;
     awaitingDraftRef.current = undefined;
+    thinkingStepsRef.current = [];
+    setThinkingSteps([]);
+  }, []);
+
+  const pushThinkingStep = useCallback((label: string) => {
+    const trimmed = label.trim();
+    if (!trimmed) return;
+    if (thinkingStepsRef.current.at(-1) === trimmed) return;
+    const next = [...thinkingStepsRef.current, trimmed];
+    thinkingStepsRef.current = next;
+    setThinkingSteps(next);
+  }, []);
+
+  const resetThinkingSteps = useCallback(() => {
+    thinkingStepsRef.current = [];
+    setThinkingSteps([]);
   }, []);
 
   useEffect(startOver, [scopeKey, startOver]);
@@ -406,6 +426,8 @@ export function useChatThread({
           : undefined);
       inFlightRef.current = true;
       pushUser(trimmed);
+      resetThinkingSteps();
+      const dispatchStartedAt = Date.now();
       setIsBusy(true);
       const epoch = threadEpochRef.current;
       const controller = new AbortController();
@@ -422,6 +444,7 @@ export function useChatThread({
           contextPatientId,
           knownPatientIds,
           newPatientContext: threadNewPatientDetails(messagesRef.current),
+          onStep: ({ label }) => pushThinkingStep(label),
         });
         // Pytanie o ćwiczenia bez karty w odpowiedzi (nic nie pasuje): pomysły na nowe dla tej potrzeby.
         // A refusal about a patient gets no card, so no exercise ideas either.
@@ -460,6 +483,9 @@ export function useChatThread({
         if (reply.sessionId) sessionRef.current = { scopeKey, id: reply.sessionId };
         const showFallback = reply.fallbackReason !== undefined && !hasNotifiedFallbackRef.current;
         if (showFallback) hasNotifiedFallbackRef.current = true;
+        const durationSec = Math.max(1, Math.round((Date.now() - dispatchStartedAt) / 1000));
+        const steps = reply.steps && reply.steps.length > 0 ? reply.steps : thinkingStepsRef.current;
+        const thinkingSummary = steps.length > 0 ? { steps: [...steps], durationSec } : undefined;
         setMessages((previous) => [
           ...previous,
           {
@@ -472,6 +498,8 @@ export function useChatThread({
             fallbackReason: showFallback ? reply.fallbackReason : undefined,
             ...(reply.notice ? { notice: reply.notice } : {}),
             ...(reply.missingCapability ? { missingCapability: reply.missingCapability } : {}),
+            ...(reply.actions ? { actions: reply.actions } : {}),
+            ...(thinkingSummary ? { thinkingSummary } : {}),
             createdAt: Date.now(),
           },
         ]);
@@ -479,6 +507,7 @@ export function useChatThread({
         if (threadEpochRef.current === epoch) {
           inFlightRef.current = false;
           setIsBusy(false);
+          resetThinkingSteps();
         }
       }
     },
@@ -489,8 +518,10 @@ export function useChatThread({
       getContextPatientId,
       getLiveDraft,
       markChosen,
+      pushThinkingStep,
       pushUser,
       ready,
+      resetThinkingSteps,
       scopeKey,
       setMessages,
       useAi,
@@ -615,8 +646,9 @@ export function useChatThread({
     heldRef.current = undefined;
     awaitingDraftRef.current = undefined;
     setIsBusy(false);
+    resetThinkingSteps();
     appendAssistant({ text: STOPPED_TEXT });
-  }, [appendAssistant]);
+  }, [appendAssistant, resetThinkingSteps]);
 
   const reset = useCallback(
     (nextMessages: ChatThreadMessage[] = []) => {
@@ -630,6 +662,7 @@ export function useChatThread({
   return {
     messages,
     isBusy,
+    thinkingSteps,
     send,
     stop,
     appendAssistant,

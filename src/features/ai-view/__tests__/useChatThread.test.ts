@@ -655,7 +655,12 @@ describe('useChatThread', () => {
     expect(result.current.messages).toEqual([]);
 
     await act(() => result.current.send('kto nie ćwiczy'));
-    expect(dispatchMock).toHaveBeenLastCalledWith('kto nie ćwiczy', undefined, expect.any(AbortSignal));
+    expect(dispatchMock).toHaveBeenLastCalledWith(
+      'kto nie ćwiczy',
+      undefined,
+      expect.any(AbortSignal),
+      expect.objectContaining({ onStep: expect.any(Function) })
+    );
   });
 
   it('drops a reply that arrives after the organization changed', async () => {
@@ -680,7 +685,12 @@ describe('useChatThread', () => {
     expect(result.current.messages).toEqual([]);
     expect(result.current.isBusy).toBe(false);
     await act(() => result.current.send('kto nie ćwiczy'));
-    expect(dispatchMock).toHaveBeenLastCalledWith('kto nie ćwiczy', undefined, expect.any(AbortSignal));
+    expect(dispatchMock).toHaveBeenLastCalledWith(
+      'kto nie ćwiczy',
+      undefined,
+      expect.any(AbortSignal),
+      expect.objectContaining({ onStep: expect.any(Function) })
+    );
   });
 
   it('drops a reply that arrives after a new conversation was started', async () => {
@@ -704,7 +714,12 @@ describe('useChatThread', () => {
     expect(result.current.messages).toEqual([]);
     expect(result.current.isBusy).toBe(false);
     await act(() => result.current.send('kto nie ćwiczy'));
-    expect(dispatchMock).toHaveBeenLastCalledWith('kto nie ćwiczy', undefined, expect.any(AbortSignal));
+    expect(dispatchMock).toHaveBeenLastCalledWith(
+      'kto nie ćwiczy',
+      undefined,
+      expect.any(AbortSignal),
+      expect.objectContaining({ onStep: expect.any(Function) })
+    );
   });
 
   it('stops a reply in flight: the request is aborted, the question stays and the next turn starts a new AI session', async () => {
@@ -720,7 +735,12 @@ describe('useChatThread', () => {
       pending = result.current.send('zestaw dla Kowalskiego');
     });
     const signal = dispatchMock.mock.lastCall?.[2] as AbortSignal;
-    expect(dispatchMock).toHaveBeenLastCalledWith('zestaw dla Kowalskiego', 'session-a', expect.any(AbortSignal));
+    expect(dispatchMock).toHaveBeenLastCalledWith(
+      'zestaw dla Kowalskiego',
+      'session-a',
+      expect.any(AbortSignal),
+      expect.objectContaining({ onStep: expect.any(Function) })
+    );
     act(() => result.current.stop());
     expect(signal.aborted).toBe(true);
     await act(async () => {
@@ -733,7 +753,12 @@ describe('useChatThread', () => {
     expect(result.current.messages[2]).toMatchObject({ role: 'user', text: 'zestaw dla Kowalskiego' });
     expect(result.current.messages[3]).toMatchObject({ role: 'assistant', text: STOPPED_TEXT, spec: undefined });
     await act(() => result.current.send('kto nie ćwiczy'));
-    expect(dispatchMock).toHaveBeenLastCalledWith('kto nie ćwiczy', undefined, expect.any(AbortSignal));
+    expect(dispatchMock).toHaveBeenLastCalledWith(
+      'kto nie ćwiczy',
+      undefined,
+      expect.any(AbortSignal),
+      expect.objectContaining({ onStep: expect.any(Function) })
+    );
     expect(result.current.messages).toHaveLength(6);
   });
 

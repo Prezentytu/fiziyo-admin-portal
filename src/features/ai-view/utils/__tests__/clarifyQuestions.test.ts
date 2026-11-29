@@ -4,6 +4,7 @@ import {
   composeClarifyAnswers,
   draftClarifyQuestions,
   exerciseClarifyQuestions,
+  mergeClarifyIntoDraft,
   requestBefore,
 } from '../clarifyQuestions';
 
@@ -200,5 +201,32 @@ describe('ready answers', () => {
     const topics = exerciseClarifyQuestions('kolano', answers).map((question) => question.topic);
     expect(topics).not.toContain('Strona ciała');
     expect(topics).not.toContain('Cel ćwiczeń');
+  });
+
+  it('merges inline custom notes and preserves free text across repeated toggles without sending (SPEC-076 pkt 1 & 9)', () => {
+    const questions = exerciseClarifyQuestions('kolano');
+    const block = composeClarifyAnswers(
+      questions,
+      { 'Dostępny sprzęt': ['mata'] },
+      { 'Dostępny sprzęt': 'krzesło' },
+      'rano bywa sztywność'
+    );
+    expect(block).toBe('Dostępny sprzęt: mata, krzesło\nDoprecyzowanie: rano bywa sztywność');
+
+    const firstMerge = mergeClarifyIntoDraft(
+      'Moja notatka wstępna\nDostępny sprzęt: guma',
+      block,
+      questions.map((q) => q.topic)
+    );
+    expect(firstMerge).toBe(
+      'Moja notatka wstępna\nDostępny sprzęt: mata, krzesło\nDoprecyzowanie: rano bywa sztywność'
+    );
+
+    const secondMerge = mergeClarifyIntoDraft(
+      firstMerge,
+      'Cel ćwiczeń: mobilność\nDostępny sprzęt: mata, krzesło',
+      questions.map((q) => q.topic)
+    );
+    expect(secondMerge).toBe('Moja notatka wstępna\nCel ćwiczeń: mobilność\nDostępny sprzęt: mata, krzesło');
   });
 });

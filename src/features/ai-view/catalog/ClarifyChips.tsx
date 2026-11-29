@@ -1,19 +1,25 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, MessageCircleQuestion } from 'lucide-react';
+import { Check, MessageCircleQuestion, Plus } from 'lucide-react';
 
 import { ChoiceChip } from '@/components/ui/choice-chip';
-import { useComposerDraft } from '../ComposerDraftContext';
-import { composeClarifyAnswers, type ClarifyQuestion } from '../utils/clarifyQuestions';
+import { Input } from '@/components/ui/input';
+import { useComposerDraft, useComposerDraftMerge } from '../ComposerDraftContext';
+import {
+  composeClarifyAnswers,
+  EXTRA_CLARIFY_TOPIC,
+  mergeClarifyIntoDraft,
+  type ClarifyQuestion,
+} from '../utils/clarifyQuestions';
 
 type Chosen = Readonly<Record<string, readonly string[]>>;
+type CustomByTopic = Readonly<Record<string, string>>;
 
 /**
- * Questions that let the assistant pick better, each with its ready answers. A tap on an answer marks it
- * and puts all marked answers in the message field as „Temat: odpowiedź” lines, ready to send; a second
- * tap unmarks it. „Inne…” adds a free-text line under them. Rendered as its own inset panel, so the
- * answers do not blend with the card's action buttons.
+ * Questions that let the assistant pick better, each with its ready answers plus per-question
+ * „+ dopisz” inline input (SPEC-076). All selections and inline notes stack cleanly in the
+ * composer without erasing manual user text.
  */
 export function ClarifyChips({
   hint,
@@ -25,8 +31,37 @@ export function ClarifyChips({
   readonly testId: string;
 }) {
   const draftInComposer = useComposerDraft();
+  const mergeDraftInComposer = useComposerDraftMerge();
   const [chosen, setChosen] = useState<Chosen>({});
+  const [customByTopic, setCustomByTopic] = useState<CustomByTopic>({});
+  const [openCustomTopics, setOpenCustomTopics] = useState<ReadonlySet<string>>(() => new Set());
+  const [extraNote, setExtraNote] = useState('');
+  const [extraOpen, setExtraOpen] = useState(false);
+
   if (questions.length === 0) return null;
+
+  const managedTopics = questions.map((question) => question.topic);
+
+  const syncComposer = (
+    nextChosen: Chosen,
+    nextCustom: CustomByTopic,
+    nextExtra: string,
+    forceEmptyExtraLine = false
+  ) => {
+    const composed = composeClarifyAnswers(questions, nextChosen, nextCustom, nextExtra);
+    const block =
+      forceEmptyExtraLine && !nextExtra.trim()
+        ? composed
+          ? `${composed}\n${EXTRA_CLARIFY_TOPIC}: `
+          : `${EXTRA_CLARIFY_TOPIC}: `
+        : composed;
+
+    if (mergeDraftInComposer) {
+      mergeDraftInComposer((current) => mergeClarifyIntoDraft(current, block, managedTopics));
+    } else {
+      draftInComposer(block);
+    }
+  };
 
   const toggle = (question: ClarifyQuestion, option: string) => {
     const current = chosen[question.topic] ?? [];
@@ -35,14 +70,34 @@ export function ClarifyChips({
       : question.multi
         ? [...current, option]
         : [option];
-    const next = { ...chosen, [question.topic]: answers };
-    setChosen(next);
-    draftInComposer(composeClarifyAnswers(questions, next));
+    const nextChosen = { ...chosen, [question.topic]: answers };
+    setChosen(nextChosen);
+    syncComposer(nextChosen, customByTopic, extraNote);
   };
 
-  const other = () => {
-    const answers = composeClarifyAnswers(questions, chosen);
-    draftInComposer(answers ? `${answers}\nDoprecyzowanie: ` : 'Doprecyzowanie: ');
+  const openCustomInput = (topic: string) => {
+    setOpenCustomTopics((prev) => {
+      if (prev.has(topic)) return prev;
+      const next = new Set(prev);
+      next.add(topic);
+      return next;
+    });
+  };
+
+  const changeCustom = (topic: string, value: string) => {
+    const nextCustom = { ...customByTopic, [topic]: value };
+    setCustomByTopic(nextCustom);
+    syncComposer(chosen, nextCustom, extraNote);
+  };
+
+  const openExtra = () => {
+    setExtraOpen(true);
+    syncComposer(chosen, customByTopic, extraNote, true);
+  };
+
+  const changeExtra = (value: string) => {
+    setExtraNote(value);
+    syncComposer(chosen, customByTopic, value);
   };
 
   return (
@@ -60,45 +115,84 @@ export function ClarifyChips({
           <p className="text-[13px] leading-[18px] text-label-secondary">{hint}</p>
         </div>
       </div>
-      {questions.map((question, index) => (
-        <div
-          key={question.topic}
-          role="group"
-          aria-labelledby={`${testId}-${index}-label`}
-          className="flex flex-col gap-1.5"
-          data-testid={`${testId}-${index}`}
-        >
-          <span id={`${testId}-${index}-label`} className="text-[13px] font-medium text-label-secondary">
-            {question.label}
-          </span>
-          <div className="flex flex-wrap gap-1.5">
-            {question.options.map((option, optionIndex) => {
-              const isChosen = chosen[question.topic]?.includes(option) ?? false;
-              return (
-                <ChoiceChip
-                  key={option}
-                  variant={isChosen ? 'primary' : 'default'}
-                  className="h-8 px-3 text-[13px]"
-                  aria-pressed={isChosen}
-                  onClick={() => toggle(question, option)}
-                  data-testid={`${testId}-${index}-option-${optionIndex}-btn`}
-                >
-                  {isChosen && <Check aria-hidden="true" className="!text-tint" />}
-                  {option}
-                </ChoiceChip>
-              );
-            })}
+      {questions.map((question, index) => {
+        const customValue = customByTopic[question.topic] ?? '';
+        const isCustomOpen = openCustomTopics.has(question.topic) || customValue.length > 0;
+        return (
+          <div
+            key={question.topic}
+            role="group"
+            aria-labelledby={`${testId}-${index}-label`}
+            className="flex flex-col gap-1.5"
+            data-testid={`${testId}-${index}`}
+          >
+            <span id={`${testId}-${index}-label`} className="text-[13px] font-medium text-label-secondary">
+              {question.label}
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {question.options.map((option, optionIndex) => {
+                const isChosen = chosen[question.topic]?.includes(option) ?? false;
+                return (
+                  <ChoiceChip
+                    key={option}
+                    variant={isChosen ? 'primary' : 'default'}
+                    className="h-8 px-3 text-[13px]"
+                    aria-pressed={isChosen}
+                    onClick={() => toggle(question, option)}
+                    data-testid={`${testId}-${index}-option-${optionIndex}-btn`}
+                  >
+                    {isChosen && <Check aria-hidden="true" className="!text-tint" />}
+                    {option}
+                  </ChoiceChip>
+                );
+              })}
+              <ChoiceChip
+                variant={customValue.trim() ? 'primary' : 'default'}
+                className="h-8 px-2.5 text-[13px] text-label-secondary"
+                aria-expanded={isCustomOpen}
+                onClick={() => openCustomInput(question.topic)}
+                data-testid={`${testId}-${index}-custom-btn`}
+              >
+                <Plus aria-hidden="true" className="h-3.5 w-3.5" />
+                dopisz
+              </ChoiceChip>
+            </div>
+            {isCustomOpen && (
+              <Input
+                value={customValue}
+                onChange={(event) => changeCustom(question.topic, event.target.value)}
+                placeholder={question.customPlaceholder ?? 'Dopisz własną odpowiedź…'}
+                aria-label={`${question.label} — własna odpowiedź`}
+                className="h-8 max-w-md text-[13px]"
+                data-testid={`${testId}-${index}-custom-input`}
+              />
+            )}
           </div>
+        );
+      })}
+      <div className="flex flex-col gap-1.5">
+        <div>
+          <ChoiceChip
+            variant={extraNote.trim() ? 'primary' : 'default'}
+            className="h-8 px-3 text-[13px] text-label-secondary"
+            aria-expanded={extraOpen}
+            onClick={openExtra}
+            data-testid={`${testId}-other-btn`}
+          >
+            <Plus aria-hidden="true" className="h-3.5 w-3.5" />
+            Dodatkowa uwaga
+          </ChoiceChip>
         </div>
-      ))}
-      <div>
-        <ChoiceChip
-          className="h-8 px-3 text-[13px] text-label-secondary"
-          onClick={other}
-          data-testid={`${testId}-other-btn`}
-        >
-          Inne…
-        </ChoiceChip>
+        {extraOpen && (
+          <Input
+            value={extraNote}
+            onChange={(event) => changeExtra(event.target.value)}
+            placeholder="Wpisz dodatkową uwagę lub przeciwwskazanie…"
+            aria-label="Dodatkowa uwaga"
+            className="h-8 max-w-md text-[13px]"
+            data-testid={`${testId}-other-input`}
+          />
+        )}
       </div>
     </section>
   );

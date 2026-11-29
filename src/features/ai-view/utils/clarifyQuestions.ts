@@ -52,6 +52,8 @@ export interface ClarifyQuestion {
   topic: string;
   options: readonly string[];
   multi?: boolean;
+  /** Podpowiedź pola „+ dopisz” przy tym pytaniu (SPEC-076). */
+  customPlaceholder?: string;
 }
 
 const SIDE_TOPIC = 'Strona ciała';
@@ -60,55 +62,65 @@ const AREA: ClarifyQuestion = {
   topic: 'Okolica ciała',
   options: ['odcinek lędźwiowy', 'szyja', 'bark', 'biodro', 'kolano', 'staw skokowy'],
   multi: true,
+  customPlaceholder: 'np. staw skroniowo-żuchwowy, nadgarstek…',
 };
 const SYMPTOM_Q: ClarifyQuestion = {
   label: 'Jaki jest główny problem?',
   topic: 'Główny objaw',
   options: ['ból', 'sztywność', 'osłabienie'],
   multi: true,
+  customPlaceholder: 'np. trzaski, drętwienie, obrzęk…',
 };
 const CAUSE_Q: ClarifyQuestion = {
   label: 'Skąd się wzięło?',
   topic: 'Przyczyna',
   options: ['po urazie', 'po operacji', 'bez wyraźnej przyczyny'],
+  customPlaceholder: 'np. po artroskopii 3 tyg. temu…',
 };
 const DURATION_Q: ClarifyQuestion = {
   label: 'Od jak dawna trwają dolegliwości?',
   topic: 'Czas trwania',
   options: ['do 2 tygodni', '2–6 tygodni', '6–12 tygodni', 'ponad 3 miesiące'],
+  customPlaceholder: 'np. nawrót po 2 latach…',
 };
 const PAIN_Q: ClarifyQuestion = {
   label: 'Czy przy ćwiczeniach pojawia się ból?',
   topic: 'Ból przy ćwiczeniach',
   options: ['nie', 'lekki', 'wyraźny'],
+  customPlaceholder: 'np. 4/10 przy głębokim zgięciu…',
 };
 const LEVEL_Q: ClarifyQuestion = {
   label: 'Poziom zaawansowania pacjenta?',
   topic: 'Poziom zaawansowania',
   options: ['początkujący', 'średni', 'wysoki'],
+  customPlaceholder: 'np. wraca do biegania…',
 };
 const EQUIPMENT_Q: ClarifyQuestion = {
   label: 'Jaki sprzęt jest pod ręką?',
   topic: 'Dostępny sprzęt',
   options: ['bez sprzętu', 'guma', 'hantle', 'piłka', 'mata'],
   multi: true,
+  customPlaceholder: 'np. krzesło, ściana, wałek, taśma TRX…',
 };
 const AGE_Q: ClarifyQuestion = {
   label: 'Ile lat ma pacjent?',
   topic: 'Wiek',
   options: ['do 18 lat', '18–40 lat', '41–65 lat', 'ponad 65 lat'],
+  customPlaceholder: 'np. 54 lata…',
 };
 const GOAL_Q: ClarifyQuestion = {
   label: 'Jaki jest cel?',
   topic: 'Cel ćwiczeń',
   options: ['siła', 'rozciąganie', 'stabilizacja', 'mobilność'],
   multi: true,
+  customPlaceholder: 'np. kontrola ekscentryczna, oddech…',
 };
 const LIMITS_Q: ClarifyQuestion = {
   label: 'Czy trzeba na coś uważać?',
   topic: 'Ból i ograniczenia',
   options: ['bez ograniczeń', 'ból przy ruchu', 'ograniczony zakres ruchu'],
   multi: true,
+  customPlaceholder: 'np. bez pozycji na podłodze, max 90°…',
 };
 const TOPICS = [AREA, SYMPTOM_Q, CAUSE_Q, DURATION_Q, PAIN_Q, LEVEL_Q, EQUIPMENT_Q, AGE_Q, GOAL_Q, LIMITS_Q]
   .map((question) => question.topic)
@@ -210,16 +222,54 @@ export function requestBefore(messages: readonly ThreadMessageLike[], index: num
   return texts.length > 0 ? texts.join('\n') : undefined;
 }
 
-/** The message the chosen answers make: one „Temat: odpowiedź” line per answered question, in question order. */
+export const EXTRA_CLARIFY_TOPIC = 'Doprecyzowanie';
+
+/** The message the chosen answers and optional inline custom notes make: one „Temat: odpowiedź” line per answered question. */
 export function composeClarifyAnswers(
   questions: readonly ClarifyQuestion[],
-  chosen: Readonly<Record<string, readonly string[]>>
+  chosen: Readonly<Record<string, readonly string[]>>,
+  customByTopic: Readonly<Record<string, string>> = {},
+  extraNote = ''
 ): string {
-  return questions
+  const lines = questions
     .map((question) => {
-      const answers = question.options.filter((option) => chosen[question.topic]?.includes(option));
-      return answers.length > 0 ? `${question.topic}: ${answers.join(', ')}` : undefined;
+      const selected = question.options.filter((option) => chosen[question.topic]?.includes(option));
+      const custom = (customByTopic[question.topic] ?? '').trim();
+      const parts = custom ? [...selected, custom] : selected;
+      return parts.length > 0 ? `${question.topic}: ${parts.join(', ')}` : undefined;
     })
-    .filter(Boolean)
-    .join('\n');
+    .filter((line): line is string => Boolean(line));
+  const trimmedExtra = extraNote.trim();
+  if (trimmedExtra) {
+    lines.push(`${EXTRA_CLARIFY_TOPIC}: ${trimmedExtra}`);
+  }
+  return lines.join('\n');
+}
+
+/**
+ * Scala wygenerowany blok odpowiedzi `ClarifyChips` z bieżącą zawartością pola wiadomości (SPEC-076, pkt 9):
+ * zastępuje wyłącznie linie należące do zarządzanych tematów (oraz `Doprecyzowanie:`), nigdy nie kasując
+ * ręcznego tekstu wpisanego przez fizjoterapeutę ani niezwiązanych tematów z innych pytań.
+ */
+export function mergeClarifyIntoDraft(
+  currentDraft: string,
+  clarifyBlock: string,
+  managedTopics: readonly string[]
+): string {
+  const managedPrefixes = new Set(
+    [...managedTopics, EXTRA_CLARIFY_TOPIC].map((topic) => normalizeSearchText(topic))
+  );
+  const preservedLines = currentDraft
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .filter((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) return false;
+      const colonIndex = trimmed.indexOf(':');
+      if (colonIndex === -1) return true;
+      const candidateTopic = normalizeSearchText(trimmed.slice(0, colonIndex));
+      return !managedPrefixes.has(candidateTopic);
+    });
+  const nextLines = clarifyBlock ? [...preservedLines, clarifyBlock] : preservedLines;
+  return nextLines.join('\n');
 }

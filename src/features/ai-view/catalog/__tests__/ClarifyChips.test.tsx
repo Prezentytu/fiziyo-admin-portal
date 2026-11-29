@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { ComposerDraftContext } from '../../ComposerDraftContext';
+import { ComposerDraftContext, ComposerDraftMergeContext } from '../../ComposerDraftContext';
 import { ClarifyChips } from '../ClarifyChips';
 
 const QUESTIONS = [
@@ -9,8 +9,12 @@ const QUESTIONS = [
   { label: 'Które biodro?', topic: 'Strona ciała', options: ['lewe', 'prawe', 'oba'] },
 ];
 
-function renderChips() {
+function renderChips(initialComposer = '') {
   const draft = vi.fn();
+  let composerState = initialComposer;
+  const merge = vi.fn((updater: (current: string) => string) => {
+    composerState = updater(composerState);
+  });
   render(
     <ComposerDraftContext.Provider value={draft}>
       <ClarifyChips hint="Zaznacz odpowiedzi" questions={QUESTIONS} testId="clarify" />
@@ -18,7 +22,7 @@ function renderChips() {
   );
   const option = (question: number, index: number) =>
     screen.getByTestId(`clarify-${question}-option-${index}-btn`);
-  return { draft, option };
+  return { draft, merge, getComposer: () => composerState, option };
 }
 
 // 25.11 (Przemek): odpowiedź wybiera się kliknięciem, a wiadomość jest gotowa do wysłania bez pisania.
@@ -47,14 +51,39 @@ describe('ClarifyChips', () => {
     expect(draft).toHaveBeenLastCalledWith('');
   });
 
-  it('„Inne…” dopisuje wolną linię pod wybranymi odpowiedziami', () => {
+  it('„+ Dodatkowa uwaga” rozwija pole i dopisuje wolną linię pod wybranymi odpowiedziami', () => {
     const { draft, option } = renderChips();
 
     fireEvent.click(screen.getByTestId('clarify-other-btn'));
     expect(draft).toHaveBeenLastCalledWith('Doprecyzowanie: ');
+    fireEvent.change(screen.getByTestId('clarify-other-input'), { target: { value: 'bez pozycji klęczącej' } });
+    expect(draft).toHaveBeenLastCalledWith('Doprecyzowanie: bez pozycji klęczącej');
 
     fireEvent.click(option(0, 1));
-    fireEvent.click(screen.getByTestId('clarify-other-btn'));
-    expect(draft).toHaveBeenLastCalledWith('Cel ćwiczeń: rozciąganie\nDoprecyzowanie: ');
+    expect(draft).toHaveBeenLastCalledWith('Cel ćwiczeń: rozciąganie\nDoprecyzowanie: bez pozycji klęczącej');
+  });
+
+  // SPEC-076 (pkt 1 & 9): „+ dopisz” przy konkretnym pytaniu + bezstratne scalanie w composerze.
+  it('„+ dopisz” przy pytaniu rozwija input i skleja odpowiedź z wybranymi chipami bez kasowania ręcznego tekstu', () => {
+    let composerText = 'Pacjent po pracy zmianowej';
+    const merge = vi.fn((updater: (current: string) => string) => {
+      composerText = updater(composerText);
+    });
+    render(
+      <ComposerDraftContext.Provider value={vi.fn()}>
+        <ComposerDraftMergeContext.Provider value={merge}>
+          <ClarifyChips hint="Zaznacz odpowiedzi" questions={QUESTIONS} testId="clarify" />
+        </ComposerDraftMergeContext.Provider>
+      </ComposerDraftContext.Provider>
+    );
+
+    fireEvent.click(screen.getByTestId('clarify-0-option-0-btn'));
+    fireEvent.click(screen.getByTestId('clarify-0-custom-btn'));
+    fireEvent.change(screen.getByTestId('clarify-0-custom-input'), { target: { value: 'kontrola rotacji' } });
+    fireEvent.click(screen.getByTestId('clarify-1-option-0-btn'));
+
+    expect(composerText).toBe(
+      'Pacjent po pracy zmianowej\nCel ćwiczeń: siła, kontrola rotacji\nStrona ciała: lewe'
+    );
   });
 });
