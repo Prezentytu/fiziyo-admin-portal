@@ -119,7 +119,7 @@ export function PatientCloseOnesSection({
           <div className="flex items-start gap-3 p-4" data-testid="patient-close-ones-no-account">
             <Users className="mt-0.5 h-5 w-5 shrink-0 text-label-secondary" aria-hidden="true" />
             <span className="text-[13px] text-label-secondary">
-              Pacjent nie ma kontaktu ani konta. Może ćwiczyć na koncie bliskiej osoby.
+              Pacjent nie ma jeszcze konta w aplikacji. Może ćwiczyć na koncie bliskiej osoby.
             </span>
           </div>
         )}
