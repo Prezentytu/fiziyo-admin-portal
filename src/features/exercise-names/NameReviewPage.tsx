@@ -327,7 +327,13 @@ export function NameReviewPage() {
   };
 
   /** With ids only those rows (selected, „next N”, one row), proposal made anew; without ids the whole organization. */
-  const startGeneration = async ({ regenerateTodo = false, exerciseIds }: { regenerateTodo?: boolean; exerciseIds?: string[] }) => {
+  const startGeneration = async ({
+    regenerateTodo = false,
+    exerciseIds,
+  }: {
+    regenerateTodo?: boolean;
+    exerciseIds?: string[];
+  }) => {
     if (!organizationId || jobRunning || generating) return;
     if (exerciseIds && exerciseIds.length === 0) return;
     try {
@@ -541,7 +547,9 @@ export function NameReviewPage() {
                     onSelect={() => void startGeneration({ exerciseIds: selectedIds })}
                     data-testid="name-review-generate-selected"
                   >
-                    Dla zaznaczonych ({selectedIds.length})
+                    {selectedIds.length < selectedRows.length
+                      ? `Dla pierwszych ${selectedIds.length} zaznaczonych`
+                      : `Dla zaznaczonych (${selectedIds.length})`}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
@@ -753,7 +761,9 @@ export function NameReviewPage() {
                 data-testid="name-review-bulk-regenerate"
               >
                 <RefreshCw aria-hidden />
-                Przegeneruj zaznaczone
+                {selectedIds.length < selectedRows.length
+                  ? `Przegeneruj pierwsze ${selectedIds.length}`
+                  : `Przegeneruj zaznaczone (${selectedIds.length})`}
               </Button>
               <Button
                 type="button"
@@ -864,7 +874,11 @@ export function NameReviewPage() {
       <ConfirmDialog
         open={confirmAll !== null}
         onOpenChange={(open) => !open && setConfirmAll(null)}
-        title={confirmAll === 'todo' ? 'Wygenerować od nowa wszystkie do przejrzenia?' : 'Wygenerować dla wszystkich bez propozycji?'}
+        title={
+          confirmAll === 'todo'
+            ? 'Wygenerować od nowa wszystkie do przejrzenia?'
+            : 'Wygenerować dla wszystkich bez propozycji?'
+        }
         description={
           confirmAll === 'todo'
             ? `Nowe propozycje dla ${counts.todo} ćwiczeń „Do przejrzenia”; obecne propozycje zostaną zastąpione. Zrobione zostają. To długie generowanie.`
