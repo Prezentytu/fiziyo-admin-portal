@@ -54,7 +54,7 @@ import {
 import type { ExerciseMapping as AssignmentExerciseMapping } from '@/features/assignment/types';
 import { cn } from '@/lib/utils';
 import { toGqlStatus } from '@/utils/statusUtils';
-import { getMediaUrl } from '@/utils/mediaUrl';
+import { getSetCoverImageUrl } from '@/features/exercises/utils/exerciseCardPreview';
 import { resolveAssignmentDisplayStatus } from '@/features/patients/utils/assignmentDisplayStatus';
 import {
   EXERCISE_OVERRIDES_CONFLICT_MESSAGE,
@@ -202,7 +202,11 @@ interface PatientAssignmentCardProps {
   /** Znaczniki „pacjent przeczytał” uwag fizjoterapeuty (S-01 R3); bez nich nic nie pokazujemy. */
   readonly noteStamps?: TherapistNoteStampIndex;
   readonly onEditPlan?: (assignment: PatientAssignment) => void;
-  readonly onEditExercise?: (assignment: PatientAssignment, mapping: ExerciseMapping, override?: ExerciseOverride) => void;
+  readonly onEditExercise?: (
+    assignment: PatientAssignment,
+    mapping: ExerciseMapping,
+    override?: ExerciseOverride
+  ) => void;
   readonly onPreviewExercise?: (mapping: ExerciseMapping, override?: ExerciseOverride) => void;
   readonly onAddExercise?: (assignment: PatientAssignment) => void;
   readonly onExtend?: (assignment: PatientAssignment) => void;
@@ -231,9 +235,7 @@ function toPositiveNumber(value: number | string | null | undefined): number | u
 export function buildUnassignRefetchQueries(patientId: string, organizationId?: string) {
   return [
     { query: GET_PATIENT_ASSIGNMENTS_BY_USER_QUERY, variables: { userId: patientId } },
-    ...(organizationId
-      ? [{ query: GET_ORGANIZATION_EXERCISE_SETS_QUERY, variables: { organizationId } }]
-      : []),
+    ...(organizationId ? [{ query: GET_ORGANIZATION_EXERCISE_SETS_QUERY, variables: { organizationId } }] : []),
   ];
 }
 
@@ -277,6 +279,8 @@ export function PatientAssignmentCard({
 
   const exerciseSet = assignment.exerciseSet;
   const exercises = exerciseSet?.exerciseMappings || [];
+  // Okładka zestawu: zdjęcie ćwiczenia, a bez zdjęć klatka z filmu YouTube.
+  const setCoverImageUrl = getSetCoverImageUrl(exercises.map((mapping) => mapping.exercise));
   const assignmentDisplayStatus = React.useMemo(
     () =>
       resolveAssignmentDisplayStatus({
@@ -478,14 +482,8 @@ export function PatientAssignmentCard({
 
               {/* Set thumbnail */}
               <div className="relative h-12 w-12 rounded-[8px] overflow-hidden shrink-0 bg-card">
-                {getMediaUrl(exercises[0]?.exercise?.imageUrl || exercises[0]?.exercise?.images?.[0]) ? (
-                  <Image
-                    src={getMediaUrl(exercises[0]?.exercise?.imageUrl || exercises[0]?.exercise?.images?.[0]) || ''}
-                    alt=""
-                    fill
-                    className="object-contain"
-                    sizes="48px"
-                  />
+                {setCoverImageUrl ? (
+                  <Image src={setCoverImageUrl} alt="" fill className="object-contain" sizes="48px" />
                 ) : (
                   <ImagePlaceholder type="set" iconClassName="h-5 w-5" />
                 )}
@@ -502,11 +500,14 @@ export function PatientAssignmentCard({
                   >
                     {assignmentDisplayStatus.primary.label}
                   </Badge>
-                  {assignmentDisplayStatus.secondary && (
-                    onActivatePremium ? (
+                  {assignmentDisplayStatus.secondary &&
+                    (onActivatePremium ? (
                       <button
                         type="button"
-                        onClick={(e) => { e.stopPropagation(); onActivatePremium(); }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onActivatePremium();
+                        }}
                         data-testid={`patient-assignment-premium-hint-${assignment.id}`}
                         className="inline-flex"
                       >
@@ -525,8 +526,7 @@ export function PatientAssignmentCard({
                       >
                         {assignmentDisplayStatus.secondary.label}
                       </Badge>
-                    )
-                  )}
+                    ))}
                 </div>
                 <div className="flex items-center gap-3 mt-1 text-sm text-muted-foreground">
                   <span className="flex items-center gap-1">
@@ -555,7 +555,10 @@ export function PatientAssignmentCard({
                     size="sm"
                     variant="outline"
                     className="h-8 text-xs gap-1.5 shrink-0 border-primary/40 text-primary hover:bg-primary/5"
-                    onClick={(e) => { e.stopPropagation(); onExtend(assignment); }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onExtend(assignment);
+                    }}
                     data-testid={`patient-assignment-${assignment.id}-extend-quick-btn`}
                   >
                     <CalendarPlus className="h-3.5 w-3.5" />
@@ -596,9 +599,14 @@ export function PatientAssignmentCard({
                       data-testid={`patient-assignment-${assignment.id}-extend-btn`}
                     >
                       <CalendarPlus className="mr-2 h-4 w-4" />
-                      {assignmentDisplayStatus.primary.kind === 'expired' ? 'Przedłuż wygasły zestaw' : 'Przedłuż zestaw'}
+                      {assignmentDisplayStatus.primary.kind === 'expired'
+                        ? 'Przedłuż wygasły zestaw'
+                        : 'Przedłuż zestaw'}
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={handleToggleStatus} disabled={updating || assignmentDisplayStatus.primary.kind === 'expired'}>
+                    <DropdownMenuItem
+                      onClick={handleToggleStatus}
+                      disabled={updating || assignmentDisplayStatus.primary.kind === 'expired'}
+                    >
                       {assignment.status === 'active' ? (
                         <>
                           <Pause className="mr-2 h-4 w-4" />
@@ -668,7 +676,10 @@ export function PatientAssignmentCard({
                       </div>
                     )}
                     {prerequisite && (prerequisite.options.length > 0 || prerequisite.currentId) && (
-                      <div className="space-y-1 pt-1" data-testid={`patient-assignment-${assignment.id}-prerequisite-field`}>
+                      <div
+                        className="space-y-1 pt-1"
+                        data-testid={`patient-assignment-${assignment.id}-prerequisite-field`}
+                      >
                         <Label
                           htmlFor={`patient-assignment-${assignment.id}-prerequisite-select`}
                           className="text-xs font-medium text-muted-foreground"
@@ -784,16 +795,11 @@ export function PatientAssignmentCard({
                                   >
                                     {overriddenKeys.map((key) => {
                                       const metadataKey =
-                                        key === 'loadWeightKg'
-                                          ? 'load'
-                                          : key === 'exerciseSide'
-                                            ? 'side'
-                                            : key;
+                                        key === 'loadWeightKg' ? 'load' : key === 'exerciseSide' ? 'side' : key;
                                       const label =
                                         metadataKey in EXERCISE_FIELD_METADATA
-                                          ? EXERCISE_FIELD_METADATA[
-                                              metadataKey as keyof typeof EXERCISE_FIELD_METADATA
-                                            ].label
+                                          ? EXERCISE_FIELD_METADATA[metadataKey as keyof typeof EXERCISE_FIELD_METADATA]
+                                              .label
                                           : key === 'customName'
                                             ? 'Własna nazwa'
                                             : key === 'customDescription'

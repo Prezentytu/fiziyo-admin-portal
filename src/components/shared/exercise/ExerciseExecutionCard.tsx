@@ -7,16 +7,12 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { FieldHelpTooltip } from '@/components/shared/FieldHelpTooltip';
 import { LabeledStepper } from '@/components/shared/LabeledStepper';
 import { ExerciseThumbnail } from './ExerciseThumbnail';
-import { getMediaUrl } from '@/utils/mediaUrl';
+import { getExerciseCardPreview } from '@/features/exercises/utils/exerciseCardPreview';
 import { cn } from '@/lib/utils';
 import { polishPlural } from '@/utils/polishPlural';
 import { formatExerciseDuration } from '@/utils/exerciseTime';
 import { calculateCardTotalSeconds } from './adapters';
-import {
-  type ExerciseExecutionCardProps,
-  type EditableField,
-  isFieldEditable,
-} from './types';
+import { type ExerciseExecutionCardProps, type EditableField, isFieldEditable } from './types';
 import {
   EXERCISE_FIELD_METADATA,
   HIDE_EXERCISE_TAGS,
@@ -31,10 +27,7 @@ import {
 } from './ExerciseParametersFields';
 import { ExercisePatientContentFields } from './ExercisePatientContentFields';
 import { readExerciseSchemaVersion, type ExerciseContentVersion } from './readExerciseContent';
-import {
-  buildEnrichmentOverrideDelta,
-  listOverriddenEnrichmentPaths,
-} from './enrichmentOverride';
+import { buildEnrichmentOverrideDelta, listOverriddenEnrichmentPaths } from './enrichmentOverride';
 import { setEnrichmentAtPath, deepCloneEnrichment } from '@/features/exercises/useEnrichmentDraft';
 import { toV3 } from '@/features/verification/utils/enrichmentToV3';
 import type { MappingOnlyFieldKey } from './fieldContract';
@@ -47,10 +40,7 @@ const V33_RETIRED_COLUMN_FIELDS: ReadonlySet<EditableField> = new Set<EditableFi
   'audioCue',
 ]);
 
-const CARD_FIELD_TESTID_MAP: Record<
-  ExerciseFieldKey | MappingOnlyFieldKey,
-  { input: string; info: string }
-> = {
+const CARD_FIELD_TESTID_MAP: Record<ExerciseFieldKey | MappingOnlyFieldKey, { input: string; info: string }> = {
   sets: { input: 'sets-input', info: 'help-sets' },
   reps: { input: 'reps-input', info: 'help-reps' },
   executionTime: { input: 'execution-time-input', info: 'help-executionTime' },
@@ -77,9 +67,7 @@ const CARD_FIELD_TESTID_MAP: Record<
 const DURATION_TOOLTIP =
   'Szacowany łączny czas wykonania ćwiczenia z uwzględnieniem serii, powtórzeń, przerw i przygotowania.';
 
-function exerciseToParameterValues(
-  exercise: ExerciseExecutionCardProps['exercise']
-): ExerciseParameterValues {
+function exerciseToParameterValues(exercise: ExerciseExecutionCardProps['exercise']): ExerciseParameterValues {
   return {
     sets: exercise.sets,
     reps: exercise.reps,
@@ -175,7 +163,13 @@ export function ExerciseExecutionCard({
   const showReadableView = mode === 'view' && viewVariant === 'readable';
   const id = exercise.id;
   const testId = `${testIdPrefix}-${id}`;
-  const imageUrl = getMediaUrl(exercise.thumbnailUrl ?? exercise.imageUrls?.[0]);
+  // Bez zdjęcia klatka z filmu YouTube (ćwiczenia z samym filmem).
+  const imageUrl =
+    getExerciseCardPreview({
+      thumbnailUrl: exercise.thumbnailUrl,
+      images: exercise.imageUrls,
+      videoUrl: exercise.videoUrl,
+    }).imageUrl ?? null;
   const canUseInternalPreview = !onPreview;
   const totalDuration = useMemo(
     () =>
@@ -224,20 +218,11 @@ export function ExerciseExecutionCard({
   const setsField = EXERCISE_FIELD_METADATA.sets;
   const repsField = EXERCISE_FIELD_METADATA.reps;
   const cardSurface: ExerciseExecutionCardSurface = surface;
-  const exerciseTemplateHref = exercise.sourceExerciseId
-    ? `/exercises/${exercise.sourceExerciseId}`
-    : undefined;
+  const exerciseTemplateHref = exercise.sourceExerciseId ? `/exercises/${exercise.sourceExerciseId}` : undefined;
 
   const patientPlanEditableSourceKeys = useMemo(
     () =>
-      new Set([
-        'side',
-        'rangeOfMotion',
-        'difficultyLevel',
-        'patientDescription',
-        'clinicalDescription',
-        'audioCue',
-      ]),
+      new Set(['side', 'rangeOfMotion', 'difficultyLevel', 'patientDescription', 'clinicalDescription', 'audioCue']),
     []
   );
 
@@ -301,10 +286,7 @@ export function ExerciseExecutionCard({
     [handleChange]
   );
 
-  const templateEnrichment = useMemo(
-    () => toV3(exercise.templateEnrichment),
-    [exercise.templateEnrichment]
-  );
+  const templateEnrichment = useMemo(() => toV3(exercise.templateEnrichment), [exercise.templateEnrichment]);
   const currentEnrichment = useMemo(
     () => exercise.enrichment ?? templateEnrichment,
     [exercise.enrichment, templateEnrichment]
@@ -313,10 +295,7 @@ export function ExerciseExecutionCard({
     () => buildEnrichmentOverrideDelta(templateEnrichment, currentEnrichment),
     [templateEnrichment, currentEnrichment]
   );
-  const enrichmentDirtyPaths = useMemo(
-    () => listOverriddenEnrichmentPaths(enrichmentOverride),
-    [enrichmentOverride]
-  );
+  const enrichmentDirtyPaths = useMemo(() => listOverriddenEnrichmentPaths(enrichmentOverride), [enrichmentOverride]);
 
   const handleEnrichmentPath = useCallback(
     (path: string, value: unknown) => {
@@ -328,10 +307,7 @@ export function ExerciseExecutionCard({
   );
 
   const dirtyPathSet = useMemo(() => new Set<string>(enrichmentDirtyPaths), [enrichmentDirtyPaths]);
-  const isEnrichmentPathDirty = useCallback(
-    (path: string) => dirtyPathSet.has(path),
-    [dirtyPathSet]
-  );
+  const isEnrichmentPathDirty = useCallback((path: string) => dirtyPathSet.has(path), [dirtyPathSet]);
 
   const handleRestoreEnrichment = useCallback(() => {
     handleChange({ enrichment: templateEnrichment });
@@ -359,9 +335,7 @@ export function ExerciseExecutionCard({
   const sourceInfoFooter = (
     <div className="space-y-3 border-t border-border/30 pt-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[10px] uppercase text-muted-foreground/60 font-bold tracking-wide">
-          Informacje z ćwiczenia
-        </p>
+        <p className="text-[10px] uppercase text-muted-foreground/60 font-bold tracking-wide">Informacje z ćwiczenia</p>
         {onOpenDetails ? (
           <button
             type="button"
@@ -377,14 +351,15 @@ export function ExerciseExecutionCard({
       {inlineSourceFields.length > 0 ? (
         <div className="grid grid-cols-1 gap-2 @[460px]:grid-cols-2">
           {inlineSourceFields.map(({ field, value }) => (
-            <div
-              key={field.key}
-              className="rounded-lg border border-border/40 bg-surface-light/30 px-3 py-2"
-            >
+            <div key={field.key} className="rounded-lg border border-border/40 bg-surface-light/30 px-3 py-2">
               <div className="flex items-center gap-1.5">
                 <p className="text-[11px] text-muted-foreground">{field.label}</p>
                 <TooltipProvider delayDuration={150}>
-                  <FieldHelpTooltip label={field.label} help={field.help} testId={`${testId}-source-help-${field.key}`} />
+                  <FieldHelpTooltip
+                    label={field.label}
+                    help={field.help}
+                    testId={`${testId}-source-help-${field.key}`}
+                  />
                 </TooltipProvider>
               </div>
               <p className="mt-1 text-xs text-foreground whitespace-pre-wrap">{value}</p>
@@ -392,9 +367,7 @@ export function ExerciseExecutionCard({
           ))}
         </div>
       ) : (
-        <p className="text-xs text-muted-foreground">
-          Brak dodatkowych informacji źródłowych dla tego ćwiczenia.
-        </p>
+        <p className="text-xs text-muted-foreground">Brak dodatkowych informacji źródłowych dla tego ćwiczenia.</p>
       )}
 
       {!HIDE_EXERCISE_TAGS && (exercise.mainTags?.length || exercise.additionalTags?.length) ? (
@@ -449,11 +422,7 @@ export function ExerciseExecutionCard({
                       title={isExpanded ? 'Zwiń' : 'Więcej opcji'}
                       data-testid={`${testId}-expand-btn`}
                     >
-                      {isExpanded ? (
-                        <ChevronUp className="h-4 w-4" />
-                      ) : (
-                        <Settings2 className="h-4 w-4" />
-                      )}
+                      {isExpanded ? <ChevronUp className="h-4 w-4" /> : <Settings2 className="h-4 w-4" />}
                     </button>
                   </CollapsibleTrigger>
                   {onRemove ? (
@@ -653,8 +622,8 @@ export function ExerciseExecutionCard({
                   <p className="mt-1 text-xs text-muted-foreground whitespace-normal wrap-break-word">
                     <span title={setsField.tooltip}>
                       {exercise.sets} {polishPlural(exercise.sets, 'seria', 'serie', 'serii')}
-                    </span> •{' '}
-                    <span title={repsField.tooltip}>{exercise.reps} powt.</span>
+                    </span>{' '}
+                    • <span title={repsField.tooltip}>{exercise.reps} powt.</span>
                     {durationBadgeLabel ? (
                       <span title={DURATION_TOOLTIP}>{` • Czas ćwiczenia: ${durationBadgeLabel}`}</span>
                     ) : null}
@@ -809,11 +778,7 @@ export function ExerciseExecutionCard({
         )}
 
         {canUseInternalPreview && (
-          <ExercisePreviewDialog
-            open={internalPreviewOpen}
-            onOpenChange={setInternalPreviewOpen}
-            exercise={exercise}
-          />
+          <ExercisePreviewDialog open={internalPreviewOpen} onOpenChange={setInternalPreviewOpen} exercise={exercise} />
         )}
       </div>
     </Collapsible>
