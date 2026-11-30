@@ -1,5 +1,6 @@
 import {
   Building2,
+  CalendarDays,
   Dumbbell,
   FileText,
   FolderKanban,
@@ -28,6 +29,8 @@ export interface NavigationItem {
 interface NavigationAccess {
   verificationScopes: VerificationScope[];
   verificationPendingCount: number;
+  /** SPEC-077: licznik próśb o wizytę; `null`, gdy wizyty są wyłączone w gabinecie (flaga appointmentRequests). */
+  appointmentRequestsCount?: number | null;
 }
 
 function navigationItem(item: Omit<NavigationItem, 'matchHrefs'>): NavigationItem {
@@ -51,6 +54,7 @@ export function verificationItem(scopes: VerificationScope[], pendingCount: numb
 export function buildNavigationItems({
   verificationScopes,
   verificationPendingCount,
+  appointmentRequestsCount = null,
 }: NavigationAccess): NavigationItem[] {
   const items = [
     navigationItem({
@@ -82,6 +86,19 @@ export function buildNavigationItems({
       mobileTestId: 'nav-mobile-link-exercises',
     }),
   ];
+
+  if (appointmentRequestsCount !== null) {
+    items.push(
+      navigationItem({
+        name: 'Wizyty',
+        href: '/appointments',
+        icon: CalendarDays,
+        testId: 'nav-link-appointments',
+        mobileTestId: 'nav-mobile-link-appointments',
+        badge: appointmentRequestsCount,
+      })
+    );
+  }
 
   if (verificationScopes.length > 0) {
     items.push(verificationItem(verificationScopes, verificationPendingCount));

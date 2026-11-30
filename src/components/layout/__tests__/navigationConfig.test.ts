@@ -30,6 +30,31 @@ describe('buildNavigationItems', () => {
     expect(items[4]).toMatchObject({ href: '/organization/verification', badge: 3 });
   });
 
+  it('adds Wizyty with the open request count only when appointments are enabled (SPEC-077)', () => {
+    const off = buildNavigationItems({
+      verificationScopes: [],
+      verificationPendingCount: 0,
+      appointmentRequestsCount: null,
+    });
+    expect(off.map((item) => item.href)).not.toContain('/appointments');
+
+    const on = buildNavigationItems({
+      verificationScopes: ALL_SCOPES,
+      verificationPendingCount: 0,
+      appointmentRequestsCount: 2,
+    });
+    expect(on.map((item) => item.name)).toEqual([
+      'Panel',
+      'Pacjenci',
+      'Zestawy',
+      'Ćwiczenia',
+      'Wizyty',
+      'Weryfikacja',
+      'Import dokumentów',
+    ]);
+    expect(on[4]).toMatchObject({ href: '/appointments', badge: 2, testId: 'nav-link-appointments' });
+  });
+
   it('opens the global queue first for a content manager without an organization role', () => {
     const scopes = getVerificationScopes({
       canManageOrganization: false,

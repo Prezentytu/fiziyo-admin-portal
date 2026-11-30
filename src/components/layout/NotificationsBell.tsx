@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery } from '@apollo/client/react';
 import { useUser } from '@clerk/nextjs';
-import { Bell, MessageCircle, Sparkles } from 'lucide-react';
+import { Bell, CalendarDays, MessageCircle, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -17,6 +17,8 @@ import {
   PATIENT_SIGNALS_POLL_MS,
   selectPatientSignals,
 } from '@/features/patients/utils/patientSignals';
+import { useAppointmentAccess, useAppointmentRequestsOpenCount } from '@/features/appointments/useAppointments';
+import { APPOINTMENTS_PATH } from '@/features/appointments/utils/appointments';
 import { useSupportUnreadCount } from '@/features/support/useSupport';
 import { SUPPORT_PATH, supportTabUnread } from '@/features/support/utils/support';
 import { useMarkReleaseNoteSeen, useUnseenReleaseNote } from '@/features/whats-new/useReleaseNotes';
@@ -104,9 +106,15 @@ function ScopedNotificationsBell({
   );
   const originalsById = new Map(submissions?.originals.map((original) => [original.id, original]));
   const duplicates = (submissions?.duplicates ?? []).flatMap((submission) => {
-    const original = submission.sourceOrganizationExerciseId && originalsById.get(submission.sourceOrganizationExerciseId);
+    const original =
+      submission.sourceOrganizationExerciseId && originalsById.get(submission.sourceOrganizationExerciseId);
     const reason = duplicateReviewReason(submission.adminReviewNotes);
-    if (!original || original.globalSubmissionId !== submission.id || !reason || seenDuplicateIds.includes(submission.id)) {
+    if (
+      !original ||
+      original.globalSubmissionId !== submission.id ||
+      !reason ||
+      seenDuplicateIds.includes(submission.id)
+    ) {
       return [];
     }
     return [{ id: submission.id, original, reason }];
@@ -117,7 +125,9 @@ function ScopedNotificationsBell({
   const sentRelease = releaseNote?.notified ? releaseNote : null;
   const supportCount = useSupportUnreadCount();
   const teamMessages = supportTabUnread(supportCount, 'CONVERSATIONS');
-  const count = notificationsBellCount(signals.length, releaseNote, teamMessages > 0) + duplicates.length;
+  const appointmentRequests = useAppointmentRequestsOpenCount(Boolean(useAppointmentAccess().settings));
+  const count =
+    notificationsBellCount(signals.length, releaseNote, teamMessages > 0) + duplicates.length + appointmentRequests;
 
   const openDuplicate = (submissionId: string) => {
     const next = [...new Set([...loadSeenDuplicateSubmissions(storageKey), ...seenDuplicateIds, submissionId])];
@@ -138,7 +148,13 @@ function ScopedNotificationsBell({
           size="icon"
           className="relative"
           data-testid="nav-notifications-btn"
-          aria-label={notificationsBellLabel(signals.length, sentRelease !== null, teamMessages > 0, duplicates.length)}
+          aria-label={notificationsBellLabel(
+            signals.length,
+            sentRelease !== null,
+            teamMessages > 0,
+            duplicates.length,
+            appointmentRequests
+          )}
         >
           <Bell className="h-5 w-5 text-label-secondary" />
           {count > 0 && (
@@ -151,7 +167,11 @@ function ScopedNotificationsBell({
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="max-h-[min(32rem,80vh)] w-80 overflow-y-auto p-0" data-testid="nav-notifications-panel">
+      <PopoverContent
+        align="end"
+        className="max-h-[min(32rem,80vh)] w-80 overflow-y-auto p-0"
+        data-testid="nav-notifications-panel"
+      >
         {sentRelease && (
           <Link
             href={releaseNoteHref(sentRelease.id)}
@@ -181,6 +201,24 @@ function ScopedNotificationsBell({
               <b className="block text-[14px] text-foreground">Wiadomość od zespołu FiziYo</b>
               <span className="block truncate text-[13px] text-label-secondary">
                 {teamMessages === 1 ? 'Nowa wiadomość we Wsparciu' : `Nowe wiadomości we Wsparciu: ${teamMessages}`}
+              </span>
+            </span>
+          </Link>
+        )}
+        {appointmentRequests > 0 && (
+          <Link
+            href={APPOINTMENTS_PATH}
+            onClick={() => setOpen(false)}
+            className="flex items-start gap-3 border-b-[0.5px] border-hairline bg-tint-muted px-4 py-3 hover:bg-tint-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            data-testid="nav-notifications-appointments-link"
+          >
+            <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-tint" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              <b className="block text-[14px] text-foreground">Prośby o wizytę</b>
+              <span className="block truncate text-[13px] text-label-secondary">
+                {appointmentRequests === 1
+                  ? '1 prośba czeka na odpowiedź'
+                  : `Czekają na odpowiedź: ${appointmentRequests}`}
               </span>
             </span>
           </Link>
