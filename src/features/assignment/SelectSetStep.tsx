@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ExerciseExecutionCard, fromExerciseMapping } from '@/components/shared/exercise';
 import { cn } from '@/lib/utils';
-import { getMediaUrl } from '@/utils/mediaUrl';
+import { getSetCoverImageUrl } from '@/features/exercises/utils/exerciseCardPreview';
 import { ExerciseDetailsDialog } from './ExerciseDetailsDialog';
 import { filterSetsByQuery, sortSetsForSelection } from './utils/selectSetStepUtils';
 import type { ExerciseSet, AssignedSetInfo, ExerciseMapping } from './types';
@@ -180,7 +180,11 @@ export function SelectSetStep({
                     {searchQuery ? 'Nie znaleziono zestawów' : 'Brak zestawów'}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {searchQuery ? (onCreateSet ? 'Utwórz nowy zestaw klikając przycisk powyżej' : 'Spróbuj innej frazy') : 'Utwórz nowy zestaw ćwiczeń'}
+                    {searchQuery
+                      ? onCreateSet
+                        ? 'Utwórz nowy zestaw klikając przycisk powyżej'
+                        : 'Spróbuj innej frazy'
+                      : 'Utwórz nowy zestaw ćwiczeń'}
                   </p>
                 </div>
               )}
@@ -190,9 +194,7 @@ export function SelectSetStep({
                 const isSelectedForUnassign = selectedToUnassign === set.id;
                 const isPreview = previewSet?.id === set.id;
                 const exerciseCount = set.exerciseMappings?.length || 0;
-                const firstImage = getMediaUrl(
-                  set.exerciseMappings?.[0]?.exercise?.imageUrl || set.exerciseMappings?.[0]?.exercise?.images?.[0]
-                );
+                const firstImage = getSetCoverImageUrl(set.exerciseMappings?.map((m) => m.exercise));
 
                 return (
                   <div
@@ -219,10 +221,7 @@ export function SelectSetStep({
                           src={firstImage}
                           alt=""
                           fill
-                          className={cn(
-                            'object-cover',
-                            isAssigned && !isSelectedForUnassign && 'grayscale'
-                          )}
+                          className={cn('object-cover', isAssigned && !isSelectedForUnassign && 'grayscale')}
                           sizes="56px"
                         />
                       ) : (
@@ -294,7 +293,13 @@ export function SelectSetStep({
                 {selectedToUnassign === previewSet.id && <Badge variant="destructive">Wybrany do odpisania</Badge>}
               </div>
               {selectedToUnassign === previewSet.id && onUnassign && (
-                <Button variant="destructive" size="sm" className="mt-3 w-full" onClick={handleUnassign} data-testid="assign-select-set-unassign-btn">
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  className="mt-3 w-full"
+                  onClick={handleUnassign}
+                  data-testid="assign-select-set-unassign-btn"
+                >
                   <X className="h-4 w-4 mr-2" />
                   Odpisz ten zestaw od pacjenta
                 </Button>

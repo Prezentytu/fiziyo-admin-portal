@@ -3,12 +3,14 @@
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { Dumbbell } from 'lucide-react';
-import { getMediaUrl } from '@/utils/mediaUrl';
+import { getExerciseCardPreview } from '@/features/exercises/utils/exerciseCardPreview';
 
 interface ExerciseMapping {
   exercise?: {
+    thumbnailUrl?: string;
     imageUrl?: string;
     images?: string[];
+    videoUrl?: string;
   };
 }
 
@@ -30,14 +32,7 @@ function SetThumbnailCell({ src, iconSize }: Readonly<{ src: string | undefined;
   return (
     <div className="relative overflow-hidden">
       {showImage ? (
-        <Image
-          src={src as string}
-          alt=""
-          fill
-          className="object-cover"
-          sizes="48px"
-          onError={() => setErrored(true)}
-        />
+        <Image src={src as string} alt="" fill className="object-cover" sizes="48px" onError={() => setErrored(true)} />
       ) : (
         <div className="h-full w-full bg-surface flex items-center justify-center">
           <Dumbbell className={`${iconSize} text-muted-foreground/40`} />
@@ -50,7 +45,8 @@ function SetThumbnailCell({ src, iconSize }: Readonly<{ src: string | undefined;
 export function SetThumbnail({ exerciseMappings, size = 'sm', className = '' }: Readonly<SetThumbnailProps>) {
   const images = exerciseMappings
     ?.slice(0, 4)
-    .map((m) => getMediaUrl(m.exercise?.imageUrl || m.exercise?.images?.[0]))
+    // Bez zdjęcia klatka z filmu YouTube (ćwiczenia z samym filmem).
+    .map((m) => (m.exercise ? getExerciseCardPreview(m.exercise).imageUrl : undefined))
     .filter(Boolean) as string[];
 
   const gridSize = size === 'sm' ? 'h-11 w-11' : 'h-16 w-16';

@@ -40,7 +40,7 @@ import { ExerciseDemoBadge } from '@/features/exercises/demoPool';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { ShowMoreTrigger } from '@/components/shared/ShowMoreTrigger';
-import { getMediaUrl } from '@/utils/mediaUrl';
+import { getExerciseCardPreview } from '@/features/exercises/utils/exerciseCardPreview';
 import {
   ExerciseExecutionCard,
   ExerciseThumbnail,
@@ -249,7 +249,8 @@ function ExercisePickerItem({
   onPreview: () => void;
   getExerciseTags: (ex: BuilderExercise) => ExerciseTag[];
 }) {
-  const imageUrl = getMediaUrl(exercise.thumbnailUrl ?? exercise.imageUrl ?? exercise.images?.[0]);
+  // Bez zdjęcia klatka z filmu YouTube (ćwiczenia z samym filmem).
+  const imageUrl = getExerciseCardPreview(exercise).imageUrl ?? null;
   const handleCardKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
@@ -367,7 +368,11 @@ function ExerciseLibraryActionItem({
       data-testid={testId}
     >
       <div className="h-9 w-9 rounded-lg shrink-0 relative bg-surface-light border border-border/60 flex items-center justify-center">
-        {isLoading ? <Loader2 className="h-4 w-4 text-primary animate-spin" /> : <Plus className="h-4 w-4 text-muted-foreground" />}
+        {isLoading ? (
+          <Loader2 className="h-4 w-4 text-primary animate-spin" />
+        ) : (
+          <Plus className="h-4 w-4 text-muted-foreground" />
+        )}
       </div>
       <div className="flex-1 min-w-0">
         <p className="font-medium text-sm truncate">{label}</p>
@@ -458,10 +463,7 @@ function SortableExerciseCard({
     disabled: isReadonly,
   });
 
-  const cardData = useMemo(
-    () => fromBuilderExercise(exercise, params),
-    [exercise, params]
-  );
+  const cardData = useMemo(() => fromBuilderExercise(exercise, params), [exercise, params]);
 
   const handleChange = useCallback(
     (patch: Partial<ExerciseExecutionCardData>) => {
@@ -493,11 +495,7 @@ function SortableExerciseCard({
         transform: CSS.Transform.toString(transform),
         transition,
       }}
-      className={cn(
-        'min-w-0 transition-all',
-        isDragging && 'shadow-lg opacity-70 z-50',
-        isReadonly && 'opacity-90'
-      )}
+      className={cn('min-w-0 transition-all', isDragging && 'shadow-lg opacity-70 z-50', isReadonly && 'opacity-90')}
       data-testid={testIdPrefix ? `${testIdPrefix}-exercise-${exercise.id}` : undefined}
     >
       {onToggleWarmup && !isReadonly && (
@@ -526,8 +524,12 @@ function SortableExerciseCard({
         dragHandle={dragHandle}
         index={index + 1}
         testIdPrefix={testIdPrefix ?? 'set-builder'}
-        readOnlyReason={isReadonly ? 'W zestawie wcześniej' : isContentLoading ? 'Wczytywanie treści ćwiczenia…' : undefined}
-        className={isReadonly ? 'border-status-warning/20 bg-status-warning-muted ring-1 ring-status-warning/15' : undefined}
+        readOnlyReason={
+          isReadonly ? 'W zestawie wcześniej' : isContentLoading ? 'Wczytywanie treści ćwiczenia…' : undefined
+        }
+        className={
+          isReadonly ? 'border-status-warning/20 bg-status-warning-muted ring-1 ring-status-warning/15' : undefined
+        }
       />
     </div>
   );
@@ -759,7 +761,11 @@ export function ExerciseSetBuilder({
                     : 'text-muted-foreground hover:text-secondary hover:bg-secondary/10'
                 )}
               >
-                {isAIGenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                {isAIGenerating ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" />
+                )}
               </button>
             )}
           </div>
@@ -939,7 +945,10 @@ export function ExerciseSetBuilder({
           <div className="h-[72px] px-6 py-4 border-b border-border flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-3 min-w-0">
               <h3 className="font-semibold text-sm text-foreground">W zestawie</h3>
-              <Badge variant="secondary" className="h-5 px-1.5 text-[10px] bg-surface-light text-muted-foreground border-border shrink-0">
+              <Badge
+                variant="secondary"
+                className="h-5 px-1.5 text-[10px] bg-surface-light text-muted-foreground border-border shrink-0"
+              >
                 {selectedInstances.length}
               </Badge>
 
