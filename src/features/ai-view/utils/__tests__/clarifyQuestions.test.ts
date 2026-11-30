@@ -229,4 +229,28 @@ describe('ready answers', () => {
     );
     expect(secondMerge).toBe('Moja notatka wstępna\nCel ćwiczeń: mobilność\nDostępny sprzęt: mata, krzesło');
   });
+
+  it('does not re-ask duration, cause or side for natural weekday/activity phrasing or model knownFacts (SPEC-076)', () => {
+    const naturalPrompt =
+      'Nowa pacjentaka - we wtorek dozna uczuia bólu przy figurze przy mostku (wcześniej ją lekko bolało). Teraz odczówa ból ok 5 cm na lewo od k®egosłupa na wysokości pępka. Jak stoi to może trochę boleć - jak się wygnie do tyłu to odczuwa ból.';
+    const topicsFromRegex = draftClarifyQuestions({
+      request: naturalPrompt,
+      note: 'Ból lędźwi po lewej stronie',
+    }).map((question) => question.topic);
+
+    expect(topicsFromRegex).not.toContain('Czas trwania');
+    expect(topicsFromRegex).not.toContain('Przyczyna');
+    expect(topicsFromRegex).not.toContain('Strona ciała');
+
+    const topicsWithKnownFacts = draftClarifyQuestions({
+      request: 'ból pleców',
+      note: 'Ból lędźwi',
+      knownFacts: ['duration', 'cause', 'equipment', 'level'],
+    }).map((question) => question.topic);
+
+    expect(topicsWithKnownFacts).not.toContain('Czas trwania');
+    expect(topicsWithKnownFacts).not.toContain('Przyczyna');
+    expect(topicsWithKnownFacts).not.toContain('Dostępny sprzęt');
+    expect(topicsWithKnownFacts).not.toContain('Poziom zaawansowania');
+  });
 });

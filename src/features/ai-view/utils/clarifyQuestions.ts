@@ -30,11 +30,11 @@ const PAIRED_AREAS: ReadonlyArray<[RegExp, string, readonly string[]]> = [
 ];
 const UNPAIRED_AREA = /kregoslup|ledzw|szyj|kark|plec|brzuch|\bcore\b|tulow|miednic|piersiow|posladk|postaw|oddech/;
 
-const SIDE = /(?:^|[^a-z])(?:lew|praw)(?:[aey]|ego|ej|ym)\b|(?:^|[^a-z])(?:obu|oba|obie|obydw|obustron)/;
+const SIDE = /(?:^|[^a-z])(?:lew|praw)(?:[aeyo]|ego|ej|ym)\b|(?:^|[^a-z])(?:obu|oba|obie|obydw|obustron)/;
 const DURATION =
-  /od \d|\d+ ?(?:dni|tygodni|tydzien|miesi|lat|rok)|od (?:wczoraj|tygodnia|miesiaca|roku|pol roku|dawna|kilku)|przewlekl|\bostr(?:y|a|e|ym)\b|swiez/;
+  /od \d|\d+ ?(?:dni|tygodni|tydzien|miesi|lat|rok)|od (?:wczoraj|tygodnia|miesiaca|roku|pol roku|dawna|kilku)|przewlekl|\bostr(?:y|a|e|ym)\b|swiez|(?:^|[^a-z])(?:w|we|od)\s+(?:poniedzial\w*|wtork\w*|srod\w*|czwartk\w*|piatk\w*|sobot\w*|niedziel\w*)\b|przedwczoraj|w\s+zeszlym\s+tygodniu|kilka\s+dni\s+temu|wczesniej\b/;
 const CAUSE =
-  /uraz|operac|zabieg|rekonstrukc|endoprotez|zlaman|skrecen|zerwan|przeciazen|kontuzj|wypadk|artroskop|\bacl\b|porodzie|zwyrodn|dyskopat|\brw(?:a|ie|y)\b/;
+  /uraz|operac|zabieg|rekonstrukc|endoprotez|zlaman|skrecen|zerwan|przeciazen|kontuzj|wypadk|artroskop|\bacl\b|porodzie|zwyrodn|dyskopat|\brw(?:a|ie|y)\b|dozna\w*|poczu\w*\s+bol|przy\s+(?:figurze|mostku|podnoszeniu|schylaniu|wygieciu|biegu|bieganiu|przysiadzie|treningu|ruchu|wstawaniu|dzwiganiu)|podczas\s+(?:treningu|cwiczen|biegu|tanca|akrobatyki|pracy|meczu)|na\s+(?:treningu|silowni|tancu|akrobatyce|boisku)/;
 const SYMPTOM = /\bbol|sztywn|oslabi|dretw|obrzek|niestabiln|utyk/;
 const GOAL =
   /wzmocni|wzmacni|rozciag|mobiliz|mobilnos|stabiliz|rozgrzew|kondycj|\bsil(?:a|e|y|owe|owy)\b|wytrzymal|profilakty|ogolnorozw/;
@@ -126,20 +126,38 @@ const TOPICS = [AREA, SYMPTOM_Q, CAUSE_Q, DURATION_Q, PAIN_Q, LEVEL_Q, EQUIPMENT
   .map((question) => question.topic)
   .concat(SIDE_TOPIC);
 
+const KNOWN_FACT_TOPICS: Readonly<Record<string, readonly string[]>> = {
+  area: ['Okolica ciała'],
+  side: ['Strona ciała'],
+  symptom: ['Główny objaw'],
+  cause: ['Przyczyna'],
+  duration: ['Czas trwania'],
+  pain: ['Ból przy ćwiczeniach', 'Ból i ograniczenia'],
+  level: ['Poziom zaawansowania'],
+  equipment: ['Dostępny sprzęt'],
+  age: ['Wiek'],
+  goal: ['Cel ćwiczeń'],
+};
+
 interface ReadRequest {
   /** What was written, without the topic prefixes: only the therapist's own words count as facts. */
   text: string;
-  /** Topics answered in the form a chip starts („Strona ciała: prawa”), whatever the answer says. */
+  /** Topics answered in the form a chip starts („Strona ciała: prawa”) or marked by model `knownFacts`. */
   answered: ReadonlySet<string>;
 }
 
-function readRequest(raw: string): ReadRequest {
+function readRequest(raw: string, knownFacts?: readonly string[]): ReadRequest {
   let text = normalizeSearchText(raw);
   const answered = new Set<string>();
   for (const topic of TOPICS) {
     const prefix = new RegExp(`${normalizeSearchText(topic)}\\s*:\\s*(?=\\S)`, 'g');
     if (prefix.test(text)) answered.add(topic);
     text = text.replace(prefix, ' ');
+  }
+  for (const key of knownFacts ?? []) {
+    for (const topic of KNOWN_FACT_TOPICS[key.trim().toLowerCase()] ?? []) {
+      answered.add(topic);
+    }
   }
   return { text, answered };
 }
@@ -163,8 +181,12 @@ function pick(request: ReadRequest, candidates: ReadonlyArray<ClarifyQuestion | 
  * Under a set proposal. `request` is what the therapist wrote before the proposal (`requestBefore`),
  * `note` what the set is for (model's note or the search query it was composed from).
  */
-export function draftClarifyQuestions(input: { request?: string; note?: string }): ClarifyQuestion[] {
-  const request = readRequest(`${input.request ?? ''} ${input.note ?? ''}`);
+export function draftClarifyQuestions(input: {
+  request?: string;
+  note?: string;
+  knownFacts?: readonly string[];
+}): ClarifyQuestion[] {
+  const request = readRequest(`${input.request ?? ''} ${input.note ?? ''}`, input.knownFacts);
   const { text } = request;
   const hasArea = UNPAIRED_AREA.test(text) || PAIRED_AREAS.some(([area]) => area.test(text));
   const hasSymptom = SYMPTOM.test(text);
@@ -186,8 +208,12 @@ export function draftClarifyQuestions(input: { request?: string; note?: string }
 }
 
 /** Under exercise results: what narrows the choice before a set is made from them. */
-export function exerciseClarifyQuestions(query: string, request?: string): ClarifyQuestion[] {
-  const read = readRequest(`${request ?? ''} ${query}`);
+export function exerciseClarifyQuestions(
+  query: string,
+  request?: string,
+  knownFacts?: readonly string[]
+): ClarifyQuestion[] {
+  const read = readRequest(`${request ?? ''} ${query}`, knownFacts);
   const { text } = read;
   return pick(read, [
     !GOAL.test(text) && GOAL_Q,

@@ -44,9 +44,11 @@ export type ChatViewSpec =
       addedExerciseId?: string;
       /** SPEC-061: proposed warm-up, a subset of `exerciseIds`; the therapist can clear it before saving. */
       warmupExerciseIds?: string[];
+      /** SPEC-076: semantyczne fakty znane z wiadomości, wygaszające zbędne pytania ClarifyChips. */
+      knownFacts?: string[];
     }
   | { component: 'AssignSummary'; patientId: string; setId: string }
-  | { component: 'ExerciseResults'; query: string; exerciseIds: string[]; patientId?: string; forSet?: SetDraftReturn }
+  | { component: 'ExerciseResults'; query: string; exerciseIds: string[]; patientId?: string; forSet?: SetDraftReturn; knownFacts?: string[] }
   | { component: 'PatientPeek'; patientId?: string; filter?: 'inactive' }
   | { component: 'Navigate'; route: NavigateRoute }
   | {
@@ -127,6 +129,26 @@ const idList = z
   .nullish()
   .transform((ids) => [...new Set((ids ?? []).map((id) => id.trim()).filter(Boolean))].slice(0, MAX_IDS));
 
+const KNOWN_FACT_KEYS = new Set([
+  'area',
+  'side',
+  'symptom',
+  'cause',
+  'duration',
+  'pain',
+  'level',
+  'equipment',
+  'age',
+  'goal',
+]);
+
+const knownFactsList = z
+  .array(z.string())
+  .nullish()
+  .transform((facts) =>
+    [...new Set((facts ?? []).map((f) => f.trim().toLowerCase()).filter((f) => KNOWN_FACT_KEYS.has(f)))]
+  );
+
 /** Wire shape of `POST /api/chat/dispatch` → `spec`; every field except `component` may be null. */
 const RAW_SPEC_SCHEMA = z.object({
   component: z.string(),
@@ -136,6 +158,7 @@ const RAW_SPEC_SCHEMA = z.object({
   replacesAssignmentId: optionalText,
   exerciseIds: idList,
   warmupExerciseIds: idList,
+  knownFacts: knownFactsList,
   query: optionalText,
   filter: optionalText,
   route: optionalText,
@@ -194,6 +217,7 @@ export function toChatViewSpec(input: unknown): ChatViewSpec {
         exerciseIds: raw.exerciseIds,
         note: raw.note,
         ...warmupOf(raw.exerciseIds, raw.warmupExerciseIds),
+        ...(raw.knownFacts.length > 0 ? { knownFacts: raw.knownFacts } : {}),
       };
     case 'AssignSummary':
       if (raw.patientId && raw.setId) return { component: 'AssignSummary', patientId: raw.patientId, setId: raw.setId };
@@ -206,6 +230,7 @@ export function toChatViewSpec(input: unknown): ChatViewSpec {
         query: raw.query ?? '',
         exerciseIds: raw.exerciseIds,
         patientId: raw.patientId,
+        ...(raw.knownFacts.length > 0 ? { knownFacts: raw.knownFacts } : {}),
       };
     case 'PatientPeek':
       if (raw.patientId) return { component: 'PatientPeek', patientId: raw.patientId };

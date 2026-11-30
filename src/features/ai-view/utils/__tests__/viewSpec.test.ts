@@ -186,4 +186,28 @@ describe('parseDispatchReply', () => {
     );
     expect(clinical).toBeUndefined();
   });
+
+  it('keeps validated knownFacts only for SetDraft and ExerciseResults (SPEC-076)', () => {
+    expect(
+      toChatViewSpec({
+        component: 'SetDraft',
+        exerciseIds: ['ex-1'],
+        knownFacts: ['DURATION', 'cause', 'duration', 'invalid_key', 'side'],
+      })
+    ).toMatchObject({
+      component: 'SetDraft',
+      knownFacts: ['duration', 'cause', 'side'],
+    });
+    expect(
+      toChatViewSpec({
+        component: 'ExerciseResults',
+        query: 'lędźwie',
+        exerciseIds: ['ex-1'],
+        knownFacts: ['pain', 'bogus'],
+      })
+    ).toMatchObject({
+      component: 'ExerciseResults',
+      knownFacts: ['pain'],
+    });
+  });
 });
