@@ -10,6 +10,7 @@ import {
   groupAgendaByDay,
   isValidBookingUrl,
   preferenceLabel,
+  resolveTherapistChoice,
   suggestedDate,
   validateSlots,
   type SlotDraft,
@@ -85,6 +86,20 @@ describe('validateSlots', () => {
 
   it('potwierdzenie przyjmuje dokładnie jeden termin', () => {
     expect(validateSlots([draft('2026-12-03', '10:00'), draft('2026-12-03', '11:00')], now, 1).ok).toBe(false);
+  });
+});
+
+describe('resolveTherapistChoice', () => {
+  it('uses the lead therapist until the user picks someone', () => {
+    expect(resolveTherapistChoice(null, 'lead-1')).toBe('lead-1');
+  });
+
+  it('keeps an explicit "Bez przypisania" instead of falling back to the lead', () => {
+    expect(resolveTherapistChoice('', 'lead-1')).toBe('');
+  });
+
+  it('keeps another picked therapist', () => {
+    expect(resolveTherapistChoice('other-2', 'lead-1')).toBe('other-2');
   });
 });
 

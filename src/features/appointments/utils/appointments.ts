@@ -142,6 +142,14 @@ export type SlotsValidation =
     }
   | { ok: false; error: string };
 
+/**
+ * Fizjoterapeuta terminu: `null` znaczy „nie ruszano pola”, więc wchodzi prowadzący pacjenta;
+ * pusty tekst to świadome „Bez przypisania” i nie wraca do prowadzącego.
+ */
+export function resolveTherapistChoice(choice: string | null, leadTherapistId: string): string {
+  return choice ?? leadTherapistId;
+}
+
 /** Terminy z formularza: 1–3, w przyszłości, bez powtórzeń, czas trwania 10–240 minut. Czas lokalny przeglądarki. */
 export function validateSlots(drafts: SlotDraft[], now = new Date(), max = MAX_SLOTS): SlotsValidation {
   const filled = drafts.filter((draft) => draft.date && draft.time);

@@ -22,6 +22,7 @@ import {
   DEFAULT_DURATION_MIN,
   MAX_SLOTS,
   NOTE_MAX_LENGTH,
+  resolveTherapistChoice,
   suggestedDate,
   validateSlots,
   type SlotDraft,
@@ -106,6 +107,7 @@ export function AppointmentSlotsDialog({
       therapistId: '',
     },
   ]);
+  const [therapistChoice, setTherapistChoice] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -113,7 +115,7 @@ export function AppointmentSlotsDialog({
     setRows((current) => current.map((row, position) => (position === index ? { ...row, ...patch } : row)));
   const shared = {
     clinicId: rows[0].clinicId || clinicOptions[0]?.id || '',
-    therapistId: rows[0].therapistId || defaultTherapist,
+    therapistId: resolveTherapistChoice(therapistChoice, defaultTherapist),
   };
 
   const submit = () => {
@@ -210,7 +212,7 @@ export function AppointmentSlotsDialog({
               <select
                 className="h-11 rounded-md border border-input bg-background px-2 text-[15px] font-normal"
                 value={shared.therapistId}
-                onChange={(event) => update(0, { therapistId: event.target.value })}
+                onChange={(event) => setTherapistChoice(event.target.value)}
                 data-testid="appointments-slot-therapist"
               >
                 <option value="">Bez przypisania</option>
