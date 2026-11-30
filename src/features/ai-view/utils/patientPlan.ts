@@ -8,7 +8,7 @@ import { formatPlanDate } from './schedulePlan';
 
 /** Current like `isCurrentAssignmentStatus` in the app; no status is an old record, also current. */
 const CURRENT_STATUSES = new Set(['assigned', 'active', 'in_progress', 'inprogress']);
-const MAX_PLANS = 3;
+export const DEFAULT_VISIBLE_PLANS = 3;
 
 export interface PlanAssignmentSource {
   id: string;
@@ -75,11 +75,12 @@ function currentAssignments(assignments: readonly PlanAssignmentSource[]): PlanA
  */
 export function summarizePatientPlans(
   assignments: readonly PlanAssignmentSource[],
-  adherence: readonly PlanAdherenceSource[] = []
+  adherence: readonly PlanAdherenceSource[] = [],
+  limit?: number
 ): PatientPlanSummary[] {
-  return currentAssignments(assignments)
-    .slice(0, MAX_PLANS)
-    .map((assignment) => {
+  const current = currentAssignments(assignments);
+  const sliced = limit !== undefined ? current.slice(0, limit) : current;
+  return sliced.map((assignment) => {
       const set = assignment.exerciseSet!;
       const overrides = parseOverrides(assignment.exerciseOverrides);
       const exercises = (set.exerciseMappings ?? [])

@@ -80,6 +80,22 @@ describe('summarizePatientPlans', () => {
     expect(plan({ enrichmentData: { schemaVersion: '3.3' } })).toEqual(['3 × 10 na każdą stronę', '3 × 10']);
     expect(plan({ enrichmentData: {} })).toEqual(['3 × 10', '3 × 10']);
   });
+
+  // SPEC-079: pacjent z 8 przypisanymi zestawami nie ma już cichego ucinania na 3 planach.
+  it('returns all current plans when a patient has 8 assigned sets', () => {
+    const eightAssignments: PlanAssignmentSource[] = Array.from({ length: 8 }, (_, idx) => ({
+      ...knee,
+      id: `pa-${idx + 1}`,
+      assignedAt: `2026-11-${String(idx + 10).padStart(2, '0')}T10:00:00Z`,
+      exerciseSet: { ...knee.exerciseSet!, id: `set-${idx + 1}`, name: `${idx + 1}. Zestaw` },
+    }));
+
+    const plans = summarizePatientPlans(eightAssignments);
+
+    expect(plans).toHaveLength(8);
+    expect(plans[0].name).toBe('8. Zestaw');
+    expect(plans[7].name).toBe('1. Zestaw');
+  });
 });
 
 // Test asystenta 17.11 (P52): „Ten tydzień: brak planu” przy planie od jutra, „Zestaw” = starszy z dwóch planów.

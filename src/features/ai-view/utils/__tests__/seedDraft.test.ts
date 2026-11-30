@@ -228,4 +228,70 @@ describe('seedDraftItems', () => {
     expect(seed?.items[0]?.side).toBe('none');
     expect(seed?.items[0]?.exerciseType).toBe('REPS');
   });
+
+  // SPEC-079: edycja dawek w przypisanym planie dziedziczy realne dawki pacjenta (bez resetu Nordic Curl do 1×3) i nakłada tylko zmienione pola.
+  it('inherits baseAssignmentItems over catalog defaults and overlays chat doses on both exerciseIds and setId branches', () => {
+    const nordicCatalog = { id: 'ex-nordic', defaultSets: 1, defaultReps: 3, defaultRestBetweenSets: 30, side: 'none' };
+    const assigned = new Map([
+      [
+        'ex-nordic',
+        {
+          exerciseId: 'ex-nordic',
+          sets: 4,
+          reps: 8,
+          duration: 0,
+          executionTime: 4,
+          restSets: 60,
+          restReps: 0,
+          preparationTime: 5,
+          side: 'none',
+        },
+      ],
+    ]);
+
+    const fromIds = seedDraftItems({
+      baseSetId: 'set-patient-only',
+      exerciseIds: ['ex-nordic'],
+      doses: { 'ex-nordic': { sets: 2, restSets: 30 } },
+      sets: [],
+      setsReady: true,
+      exercises: [nordicCatalog],
+      exercisesReady: true,
+      baseAssignmentItems: assigned,
+      assignmentReady: true,
+    });
+
+    expect(fromIds?.items).toHaveLength(1);
+    expect(fromIds?.items[0]).toMatchObject({
+      exerciseId: 'ex-nordic',
+      sets: 2,
+      reps: 8,
+      executionTime: 4,
+      restSets: 30,
+    });
+
+    const fromSetOnly = seedDraftItems({
+      setId: 'set-patient-only',
+      exerciseIds: [],
+      doses: { 'ex-nordic': { sets: 2, restSets: 30 } },
+      sets: [],
+      setsReady: true,
+      fallbackSet: {
+        id: 'set-patient-only',
+        exerciseMappings: [{ exerciseId: 'ex-nordic', order: 1, sets: 4, reps: 6, restSets: 60 }],
+      },
+      exercises: [nordicCatalog],
+      exercisesReady: true,
+      baseAssignmentItems: assigned,
+      assignmentReady: true,
+    });
+
+    expect(fromSetOnly?.missingSet).toBe(false);
+    expect(fromSetOnly?.items[0]).toMatchObject({
+      exerciseId: 'ex-nordic',
+      sets: 2,
+      reps: 8,
+      restSets: 30,
+    });
+  });
 });

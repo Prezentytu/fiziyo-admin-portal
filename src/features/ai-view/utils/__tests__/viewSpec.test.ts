@@ -210,4 +210,34 @@ describe('parseDispatchReply', () => {
       knownFacts: ['pain'],
     });
   });
+
+  // SPEC-079: SetDraft.doses z backendu — serie, powtórzenia, czas i przerwy, z odrzuceniem obcych ID i wartości spoza zakresu.
+  it('parses validated doses on SetDraft including restSets, restReps and executionTime', () => {
+    expect(
+      toChatViewSpec({
+        component: 'SetDraft',
+        patientId: 'p-1',
+        baseSetId: 'set-4',
+        replacesAssignmentId: 'pa-4',
+        exerciseIds: ['ex-1', 'ex-2'],
+        doses: {
+          'ex-1': { sets: 2, restSets: 30, restReps: 0, executionTime: 4 },
+          'ex-2': { sets: 99, reps: 10 },
+          'ex-foreign': { sets: 2 },
+        },
+      })
+    ).toEqual({
+      component: 'SetDraft',
+      patientId: 'p-1',
+      setId: undefined,
+      baseSetId: 'set-4',
+      replacesAssignmentId: 'pa-4',
+      exerciseIds: ['ex-1', 'ex-2'],
+      note: undefined,
+      doses: {
+        'ex-1': { sets: 2, restSets: 30, restReps: 0, executionTime: 4 },
+        'ex-2': { reps: 10 },
+      },
+    });
+  });
 });

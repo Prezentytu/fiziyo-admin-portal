@@ -244,11 +244,22 @@ export function setCatalogFallback(
 export type CountFocus = 'patients' | 'exercises' | 'sets';
 
 const COUNT_QUESTION = /(?:^|\s)(?:ile|ilu|ilość|ilosc|liczb[aęy])(?:\s|$)/;
+const MAX_COUNT_QUESTION_WORDS = 10;
+const COUNT_NON_CATALOG_COMMAND =
+  /(?:^|\s)(?:skróć|skroc|zmień|zmien|zmodyfikuj|utwórz|utworz|ułóż|uloz|przypisz|zamień|zamien|usuń|usun|dodaj|zachowaj|tnij|przygotuj|dobierz|zapisz|wyślij|wyslij|pokaż\s+zmian|pokaz\s+zmian)(?:\s|$)/;
+const COUNT_PARAM_PHRASE = /(?:ile|ilość|ilosc|liczb[aęy])\s+(?:serii|powt\p{L}*|minut\p{L}*|sekund\p{L}*|dni\p{L}*|tygodni\p{L}*)/u;
+const COUNT_LICZBA_ENTITY = /(?:^|\s)liczb[aęy]\s+(?:pacjent|zestaw|plan|ćwicze|cwicze)/;
 
-/** „Ilu mam pacjentów?”, „a ile mam ćwiczeń”: a question the panel answers from its own data. */
+/** „Ilu mam pacjentów?”, „a ile mam ćwiczeń”: a short catalog count question the panel answers locally. */
 export function countQuestion(text: string): CountFocus | null {
-  const normalized = text.toLocaleLowerCase('pl-PL');
+  const normalized = text.trim().toLocaleLowerCase('pl-PL');
+  if (!normalized || normalized.includes('\n')) return null;
+  if (/[.!?;]\s+\S/.test(normalized)) return null;
+  if (normalized.split(/\s+/).length > MAX_COUNT_QUESTION_WORDS) return null;
+  if (COUNT_NON_CATALOG_COMMAND.test(normalized) || COUNT_PARAM_PHRASE.test(normalized)) return null;
   if (!COUNT_QUESTION.test(normalized)) return null;
+  // „liczbę” pasuje tylko jako pytanie o liczebność encji w gabinecie, nigdy w zdaniach typu „zachowaj liczbę powtórzeń…”.
+  if (/(?:^|\s)liczb[aęy](?:\s|$)/.test(normalized) && !COUNT_LICZBA_ENTITY.test(normalized)) return null;
   if (/pacjent/.test(normalized)) return 'patients';
   if (/zestaw|plan/.test(normalized)) return 'sets';
   if (/ćwicze|cwicze|ćwiczeń|cwiczen|katalog/.test(normalized)) return 'exercises';
