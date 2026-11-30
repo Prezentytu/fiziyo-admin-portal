@@ -33,7 +33,13 @@ import { formatExerciseCount } from '@/utils/polishPlural';
 import { toWizardPatient, useChatActions } from '../ChatSessionContext';
 import { useExercisePickerPages } from '@/hooks/useExercisePickerPages';
 import { useAvailableExercises, type ChatCatalogExercise } from '../useAvailableExercises';
-import { alternativeSearchTerm, findAlternatives } from '../utils/exerciseAlternatives';
+import {
+  alternativeReason,
+  alternativeSearchTerm,
+  findAlternatives,
+  hasStrongAlternative,
+  isInternalTestExercise,
+} from '../utils/exerciseAlternatives';
 import { draftClarifyQuestions } from '../utils/clarifyQuestions';
 import { canRestoreDraft, RESTORE_DRAFT_LABEL, restoredDraftSpec, SUPERSEDED } from '../utils/draftVersions';
 import { searchExercises } from '../utils/exerciseLookup';
@@ -121,7 +127,12 @@ function SwapAlternativesPanel({
   readonly onOpenCatalogSearch: (initialQuery?: string) => void;
 }) {
   const query = useMemo(() => (exercise ? alternativeSearchTerm(exercise) : null), [exercise]);
-  const needsRemote = Boolean(exercise && organizationId && query && localAlternatives.length < 3);
+  const needsRemote = Boolean(
+    exercise &&
+      organizationId &&
+      query &&
+      (localAlternatives.length < 3 || !hasStrongAlternative(exercise, localAlternatives))
+  );
   const remote = useExercisePickerPages<ChatCatalogExercise>({
     organizationId,
     skip: !needsRemote,
@@ -135,12 +146,9 @@ function SwapAlternativesPanel({
     const byId = new Map<string, ChatCatalogExercise>();
     for (const candidate of catalogPool) byId.set(candidate.id, candidate);
     for (const candidate of remote.items) {
-      if (!byId.has(candidate.id)) byId.set(candidate.id, candidate);
+      if (!byId.has(candidate.id) && !isInternalTestExercise(candidate.name)) byId.set(candidate.id, candidate);
     }
-    const ranked = findAlternatives(exercise, [...byId.values()], excludeIds, 3);
-    if (ranked.length > 0) return ranked;
-    const excluded = new Set([exercise.id, ...excludeIds]);
-    return remote.items.filter((candidate) => !excluded.has(candidate.id)).slice(0, 3);
+    return findAlternatives(exercise, [...byId.values()], excludeIds, 3);
   }, [catalogPool, excludeIds, exercise, localAlternatives, needsRemote, remote.items]);
 
   return (
@@ -166,32 +174,43 @@ function SwapAlternativesPanel({
           </Button>
         </div>
       ) : (
-        alternatives.map((alternative) => (
-          <div key={alternative.id} className="flex items-center gap-2">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5">
-                <span className="truncate">
-                  Zamiast tego: <b className="font-semibold">{alternative.name}</b>
-                </span>
-                <ExerciseReviewBadge
-                  exercise={alternative}
-                  testId={`${testId}-swap-${itemExerciseId}-review-${alternative.id}`}
-                />
+        alternatives.map((alternative) => {
+          const reason = exercise ? alternativeReason(exercise, alternative) : null;
+          return (
+            <div key={alternative.id} className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="truncate">
+                    Zamiast tego: <b className="font-semibold">{alternative.name}</b>
+                  </span>
+                  <ExerciseReviewBadge
+                    exercise={alternative}
+                    testId={`${testId}-swap-${itemExerciseId}-review-${alternative.id}`}
+                  />
+                </div>
+                <div className="flex items-center gap-2 text-[12px] text-label-secondary">
+                  <span className="tabular-nums">ok. {itemMinutes(draftItemFromExercise(alternative))} min</span>
+                  {reason && (
+                    <span
+                      className="rounded-md bg-fill-tertiary px-1.5 py-0.5 text-[11px] font-medium text-foreground"
+                      data-testid={`${testId}-swap-${itemExerciseId}-reason-${alternative.id}`}
+                    >
+                      {reason}
+                    </span>
+                  )}
+                </div>
               </div>
-              <p className="text-[12px] tabular-nums text-label-secondary">
-                ok. {itemMinutes(draftItemFromExercise(alternative))} min
-              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => onSwap(alternative)}
+                data-testid={`${testId}-swap-${itemExerciseId}-to-${alternative.id}-btn`}
+              >
+                Zamień
+              </Button>
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onSwap(alternative)}
-              data-testid={`${testId}-swap-${itemExerciseId}-to-${alternative.id}-btn`}
-            >
-              Zamień
-            </Button>
-          </div>
-        ))
+          );
+        })
       )}
     </div>
   );
@@ -764,7 +783,7 @@ export function SetDraftCard({ spec, testId, messageId, chosen, request }: CardP
       {!set && !locked && spec.note && (
         <ClarifyChips
           hint="Zaznacz odpowiedzi, trafią gotowe do wiadomości, a lepiej dobiorę ćwiczenia."
-          questions={draftClarifyQuestions({ request, note: spec.note })}
+          questions={draftClarifyQuestions({ request, note: spec.note, knownFacts: spec.knownFacts })}
           testId={`${testId}-clarify`}
         />
       )}

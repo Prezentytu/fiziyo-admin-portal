@@ -30,11 +30,11 @@ const PAIRED_AREAS: ReadonlyArray<[RegExp, string, readonly string[]]> = [
 ];
 const UNPAIRED_AREA = /kregoslup|ledzw|szyj|kark|plec|brzuch|\bcore\b|tulow|miednic|piersiow|posladk|postaw|oddech/;
 
-const SIDE = /(?:^|[^a-z])(?:lew|praw)(?:[aey]|ego|ej|ym)\b|(?:^|[^a-z])(?:obu|oba|obie|obydw|obustron)/;
+const SIDE = /(?:^|[^a-z])(?:lew|praw)(?:[aeyo]|ego|ej|ym)\b|(?:^|[^a-z])(?:obu|oba|obie|obydw|obustron)/;
 const DURATION =
-  /od \d|\d+ ?(?:dni|tygodni|tydzien|miesi|lat|rok)|od (?:wczoraj|tygodnia|miesiaca|roku|pol roku|dawna|kilku)|przewlekl|\bostr(?:y|a|e|ym)\b|swiez/;
+  /od \d|\d+ ?(?:dni|tygodni|tydzien|miesi|lat|rok)|od (?:wczoraj|tygodnia|miesiaca|roku|pol roku|dawna|kilku)|przewlekl|\bostr(?:y|a|e|ym)\b|swiez|(?:^|[^a-z])(?:w|we|od)\s+(?:poniedzial\w*|wtork\w*|srod\w*|czwartk\w*|piatk\w*|sobot\w*|niedziel\w*)\b|przedwczoraj|w\s+zeszlym\s+tygodniu|kilka\s+dni\s+temu|wczesniej\b/;
 const CAUSE =
-  /uraz|operac|zabieg|rekonstrukc|endoprotez|zlaman|skrecen|zerwan|przeciazen|kontuzj|wypadk|artroskop|\bacl\b|porodzie|zwyrodn|dyskopat|\brw(?:a|ie|y)\b/;
+  /uraz|operac|zabieg|rekonstrukc|endoprotez|zlaman|skrecen|zerwan|przeciazen|kontuzj|wypadk|artroskop|\bacl\b|porodzie|zwyrodn|dyskopat|\brw(?:a|ie|y)\b|dozna\w*|poczu\w*\s+bol|przy\s+(?:figurze|mostku|podnoszeniu|schylaniu|wygieciu|biegu|bieganiu|przysiadzie|treningu|ruchu|wstawaniu|dzwiganiu)|podczas\s+(?:treningu|cwiczen|biegu|tanca|akrobatyki|pracy|meczu)|na\s+(?:treningu|silowni|tancu|akrobatyce|boisku)/;
 const SYMPTOM = /\bbol|sztywn|oslabi|dretw|obrzek|niestabiln|utyk/;
 const GOAL =
   /wzmocni|wzmacni|rozciag|mobiliz|mobilnos|stabiliz|rozgrzew|kondycj|\bsil(?:a|e|y|owe|owy)\b|wytrzymal|profilakty|ogolnorozw/;
@@ -52,6 +52,8 @@ export interface ClarifyQuestion {
   topic: string;
   options: readonly string[];
   multi?: boolean;
+  /** Podpowiedź pola „+ dopisz” przy tym pytaniu (SPEC-076). */
+  customPlaceholder?: string;
 }
 
 const SIDE_TOPIC = 'Strona ciała';
@@ -60,74 +62,102 @@ const AREA: ClarifyQuestion = {
   topic: 'Okolica ciała',
   options: ['odcinek lędźwiowy', 'szyja', 'bark', 'biodro', 'kolano', 'staw skokowy'],
   multi: true,
+  customPlaceholder: 'np. staw skroniowo-żuchwowy, nadgarstek…',
 };
 const SYMPTOM_Q: ClarifyQuestion = {
   label: 'Jaki jest główny problem?',
   topic: 'Główny objaw',
   options: ['ból', 'sztywność', 'osłabienie'],
   multi: true,
+  customPlaceholder: 'np. trzaski, drętwienie, obrzęk…',
 };
 const CAUSE_Q: ClarifyQuestion = {
   label: 'Skąd się wzięło?',
   topic: 'Przyczyna',
   options: ['po urazie', 'po operacji', 'bez wyraźnej przyczyny'],
+  customPlaceholder: 'np. po artroskopii 3 tyg. temu…',
 };
 const DURATION_Q: ClarifyQuestion = {
   label: 'Od jak dawna trwają dolegliwości?',
   topic: 'Czas trwania',
   options: ['do 2 tygodni', '2–6 tygodni', '6–12 tygodni', 'ponad 3 miesiące'],
+  customPlaceholder: 'np. nawrót po 2 latach…',
 };
 const PAIN_Q: ClarifyQuestion = {
   label: 'Czy przy ćwiczeniach pojawia się ból?',
   topic: 'Ból przy ćwiczeniach',
   options: ['nie', 'lekki', 'wyraźny'],
+  customPlaceholder: 'np. 4/10 przy głębokim zgięciu…',
 };
 const LEVEL_Q: ClarifyQuestion = {
   label: 'Poziom zaawansowania pacjenta?',
   topic: 'Poziom zaawansowania',
   options: ['początkujący', 'średni', 'wysoki'],
+  customPlaceholder: 'np. wraca do biegania…',
 };
 const EQUIPMENT_Q: ClarifyQuestion = {
   label: 'Jaki sprzęt jest pod ręką?',
   topic: 'Dostępny sprzęt',
   options: ['bez sprzętu', 'guma', 'hantle', 'piłka', 'mata'],
   multi: true,
+  customPlaceholder: 'np. krzesło, ściana, wałek, taśma TRX…',
 };
 const AGE_Q: ClarifyQuestion = {
   label: 'Ile lat ma pacjent?',
   topic: 'Wiek',
   options: ['do 18 lat', '18–40 lat', '41–65 lat', 'ponad 65 lat'],
+  customPlaceholder: 'np. 54 lata…',
 };
 const GOAL_Q: ClarifyQuestion = {
   label: 'Jaki jest cel?',
   topic: 'Cel ćwiczeń',
   options: ['siła', 'rozciąganie', 'stabilizacja', 'mobilność'],
   multi: true,
+  customPlaceholder: 'np. kontrola ekscentryczna, oddech…',
 };
 const LIMITS_Q: ClarifyQuestion = {
   label: 'Czy trzeba na coś uważać?',
   topic: 'Ból i ograniczenia',
   options: ['bez ograniczeń', 'ból przy ruchu', 'ograniczony zakres ruchu'],
   multi: true,
+  customPlaceholder: 'np. bez pozycji na podłodze, max 90°…',
 };
 const TOPICS = [AREA, SYMPTOM_Q, CAUSE_Q, DURATION_Q, PAIN_Q, LEVEL_Q, EQUIPMENT_Q, AGE_Q, GOAL_Q, LIMITS_Q]
   .map((question) => question.topic)
   .concat(SIDE_TOPIC);
 
+const KNOWN_FACT_TOPICS: Readonly<Record<string, readonly string[]>> = {
+  area: ['Okolica ciała'],
+  side: ['Strona ciała'],
+  symptom: ['Główny objaw'],
+  cause: ['Przyczyna'],
+  duration: ['Czas trwania'],
+  pain: ['Ból przy ćwiczeniach', 'Ból i ograniczenia'],
+  level: ['Poziom zaawansowania'],
+  equipment: ['Dostępny sprzęt'],
+  age: ['Wiek'],
+  goal: ['Cel ćwiczeń'],
+};
+
 interface ReadRequest {
   /** What was written, without the topic prefixes: only the therapist's own words count as facts. */
   text: string;
-  /** Topics answered in the form a chip starts („Strona ciała: prawa”), whatever the answer says. */
+  /** Topics answered in the form a chip starts („Strona ciała: prawa”) or marked by model `knownFacts`. */
   answered: ReadonlySet<string>;
 }
 
-function readRequest(raw: string): ReadRequest {
+function readRequest(raw: string, knownFacts?: readonly string[]): ReadRequest {
   let text = normalizeSearchText(raw);
   const answered = new Set<string>();
   for (const topic of TOPICS) {
     const prefix = new RegExp(`${normalizeSearchText(topic)}\\s*:\\s*(?=\\S)`, 'g');
     if (prefix.test(text)) answered.add(topic);
     text = text.replace(prefix, ' ');
+  }
+  for (const key of knownFacts ?? []) {
+    for (const topic of KNOWN_FACT_TOPICS[key.trim().toLowerCase()] ?? []) {
+      answered.add(topic);
+    }
   }
   return { text, answered };
 }
@@ -151,8 +181,12 @@ function pick(request: ReadRequest, candidates: ReadonlyArray<ClarifyQuestion | 
  * Under a set proposal. `request` is what the therapist wrote before the proposal (`requestBefore`),
  * `note` what the set is for (model's note or the search query it was composed from).
  */
-export function draftClarifyQuestions(input: { request?: string; note?: string }): ClarifyQuestion[] {
-  const request = readRequest(`${input.request ?? ''} ${input.note ?? ''}`);
+export function draftClarifyQuestions(input: {
+  request?: string;
+  note?: string;
+  knownFacts?: readonly string[];
+}): ClarifyQuestion[] {
+  const request = readRequest(`${input.request ?? ''} ${input.note ?? ''}`, input.knownFacts);
   const { text } = request;
   const hasArea = UNPAIRED_AREA.test(text) || PAIRED_AREAS.some(([area]) => area.test(text));
   const hasSymptom = SYMPTOM.test(text);
@@ -174,8 +208,12 @@ export function draftClarifyQuestions(input: { request?: string; note?: string }
 }
 
 /** Under exercise results: what narrows the choice before a set is made from them. */
-export function exerciseClarifyQuestions(query: string, request?: string): ClarifyQuestion[] {
-  const read = readRequest(`${request ?? ''} ${query}`);
+export function exerciseClarifyQuestions(
+  query: string,
+  request?: string,
+  knownFacts?: readonly string[]
+): ClarifyQuestion[] {
+  const read = readRequest(`${request ?? ''} ${query}`, knownFacts);
   const { text } = read;
   return pick(read, [
     !GOAL.test(text) && GOAL_Q,
@@ -210,16 +248,54 @@ export function requestBefore(messages: readonly ThreadMessageLike[], index: num
   return texts.length > 0 ? texts.join('\n') : undefined;
 }
 
-/** The message the chosen answers make: one „Temat: odpowiedź” line per answered question, in question order. */
+export const EXTRA_CLARIFY_TOPIC = 'Doprecyzowanie';
+
+/** The message the chosen answers and optional inline custom notes make: one „Temat: odpowiedź” line per answered question. */
 export function composeClarifyAnswers(
   questions: readonly ClarifyQuestion[],
-  chosen: Readonly<Record<string, readonly string[]>>
+  chosen: Readonly<Record<string, readonly string[]>>,
+  customByTopic: Readonly<Record<string, string>> = {},
+  extraNote = ''
 ): string {
-  return questions
+  const lines = questions
     .map((question) => {
-      const answers = question.options.filter((option) => chosen[question.topic]?.includes(option));
-      return answers.length > 0 ? `${question.topic}: ${answers.join(', ')}` : undefined;
+      const selected = question.options.filter((option) => chosen[question.topic]?.includes(option));
+      const custom = (customByTopic[question.topic] ?? '').trim();
+      const parts = custom ? [...selected, custom] : selected;
+      return parts.length > 0 ? `${question.topic}: ${parts.join(', ')}` : undefined;
     })
-    .filter(Boolean)
-    .join('\n');
+    .filter((line): line is string => Boolean(line));
+  const trimmedExtra = extraNote.trim();
+  if (trimmedExtra) {
+    lines.push(`${EXTRA_CLARIFY_TOPIC}: ${trimmedExtra}`);
+  }
+  return lines.join('\n');
+}
+
+/**
+ * Scala wygenerowany blok odpowiedzi `ClarifyChips` z bieżącą zawartością pola wiadomości (SPEC-076, pkt 9):
+ * zastępuje wyłącznie linie należące do zarządzanych tematów (oraz `Doprecyzowanie:`), nigdy nie kasując
+ * ręcznego tekstu wpisanego przez fizjoterapeutę ani niezwiązanych tematów z innych pytań.
+ */
+export function mergeClarifyIntoDraft(
+  currentDraft: string,
+  clarifyBlock: string,
+  managedTopics: readonly string[]
+): string {
+  const managedPrefixes = new Set(
+    [...managedTopics, EXTRA_CLARIFY_TOPIC].map((topic) => normalizeSearchText(topic))
+  );
+  const preservedLines = currentDraft
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .filter((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) return false;
+      const colonIndex = trimmed.indexOf(':');
+      if (colonIndex === -1) return true;
+      const candidateTopic = normalizeSearchText(trimmed.slice(0, colonIndex));
+      return !managedPrefixes.has(candidateTopic);
+    });
+  const nextLines = clarifyBlock ? [...preservedLines, clarifyBlock] : preservedLines;
+  return nextLines.join('\n');
 }

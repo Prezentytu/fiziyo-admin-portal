@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@apollo/client/react';
 import { format } from 'date-fns';
 import { pl } from 'date-fns/locale';
-import { Smartphone } from 'lucide-react';
+import { ArrowLeftRight, PencilLine, Smartphone } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { fromExerciseMapping } from '@/components/shared/exercise/adapters';
@@ -13,15 +13,20 @@ import type { ExerciseExecutionCardData } from '@/components/shared/exercise/typ
 import type { ExerciseMapping } from '@/features/assignment/types';
 import { GET_PATIENT_ASSIGNMENTS_BY_USER_QUERY } from '@/graphql/queries/patientAssignments.queries';
 import { GET_PATIENT_WEEKLY_ADHERENCE_QUERY } from '@/graphql/queries/workoutSessions.queries';
-import { summarizePatientPlans, type PlanAdherenceSource, type PlanAssignmentSource } from '../utils/patientPlan';
+import {
+  summarizePatientPlans,
+  type PatientPlanSummary,
+  type PlanAdherenceSource,
+  type PlanAssignmentSource,
+} from '../utils/patientPlan';
 import { ChatCardEmpty } from './ChatCard';
 import { ChatPhonePreviewDialog } from './ChatPhonePreviewDialog';
 
-interface AssignmentsResponse {
+export interface AssignmentsResponse {
   patientAssignments?: PlanAssignmentSource[];
 }
 
-interface AdherenceResponse {
+export interface AdherenceResponse {
   patientWeeklyAdherence?: PlanAdherenceSource[];
 }
 
@@ -35,14 +40,44 @@ function parseOverrides(json?: string | null): Record<string, ExerciseOverrideFi
   }
 }
 
-/** Read-only plan for a follow-up visit: exercises with the patient's own dose, phone preview, and this week's sessions. */
-export function PatientPlanSection({ patientId, testId }: { readonly patientId: string; readonly testId: string }) {
-  const { data, loading } = useQuery<AssignmentsResponse>(GET_PATIENT_ASSIGNMENTS_BY_USER_QUERY, {
-    variables: { userId: patientId },
-  });
-  const { data: adherence } = useQuery<AdherenceResponse>(GET_PATIENT_WEEKLY_ADHERENCE_QUERY, {
+interface PatientPlanSectionProps {
+  readonly patientId: string;
+  readonly testId: string;
+  readonly assignmentsData?: AssignmentsResponse;
+  readonly assignmentsLoading?: boolean;
+  readonly adherenceData?: AdherenceResponse;
+  readonly onModifyPlan?: (plan: PatientPlanSummary) => void;
+  readonly onSwapExercise?: (plan: PatientPlanSummary, exerciseName: string) => void;
+  readonly busy?: boolean;
+}
+
+/** Read-only plan for a follow-up visit: exercises with the patient's own dose, phone preview, swap-in-chat, and this week's sessions. */
+export function PatientPlanSection({
+  patientId,
+  testId,
+  assignmentsData,
+  assignmentsLoading,
+  adherenceData,
+  onModifyPlan,
+  onSwapExercise,
+  busy = false,
+}: PatientPlanSectionProps) {
+  const { data: queriedAssignments, loading: queriedLoading } = useQuery<AssignmentsResponse>(
+    GET_PATIENT_ASSIGNMENTS_BY_USER_QUERY,
+    {
+      variables: { userId: patientId },
+      skip: assignmentsData !== undefined || assignmentsLoading !== undefined,
+    }
+  );
+  const { data: queriedAdherence } = useQuery<AdherenceResponse>(GET_PATIENT_WEEKLY_ADHERENCE_QUERY, {
     variables: { patientId },
+    skip: adherenceData !== undefined,
   });
+
+  const data = assignmentsData ?? queriedAssignments;
+  const loading = assignmentsLoading ?? queriedLoading;
+  const adherence = adherenceData ?? queriedAdherence;
+
   const [previewState, setPreviewState] = useState<{
     exercises: ExerciseExecutionCardData[];
     index: number;
@@ -92,13 +127,31 @@ export function PatientPlanSection({ patientId, testId }: { readonly patientId: 
             className="rounded-[14px] bg-fill-quaternary px-4 py-3"
             data-testid={`${testId}-${plan.assignmentId}`}
           >
-            <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <h4 className="text-[15px] font-semibold text-foreground">{plan.name}</h4>
-              <p className="text-[13px] text-label-secondary">
-                {plan.thisWeek && `W tym tygodniu ${plan.thisWeek.completed} z ${plan.thisWeek.target}`}
-                {plan.thisWeek && plan.endDate && ' · '}
-                {plan.endDate && `do ${format(new Date(plan.endDate), 'd MMM', { locale: pl })}`}
-              </p>
+            <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <div className="min-w-0 flex-1">
+                <h4 className="truncate text-[15px] font-semibold text-foreground">{plan.name}</h4>
+                {(plan.thisWeek || plan.endDate) && (
+                  <p className="text-[13px] text-label-secondary">
+                    {plan.thisWeek && `W tym tygodniu ${plan.thisWeek.completed} z ${plan.thisWeek.target}`}
+                    {plan.thisWeek && plan.endDate && ' · '}
+                    {plan.endDate && `do ${format(new Date(plan.endDate), 'd MMM', { locale: pl })}`}
+                  </p>
+                )}
+              </div>
+              {onModifyPlan && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => onModifyPlan(plan)}
+                  className="h-7 shrink-0 gap-1 px-2 text-[12px] text-label-secondary hover:text-foreground"
+                  data-testid={`${testId}-modify-${plan.assignmentId}-btn`}
+                >
+                  <PencilLine className="h-3.5 w-3.5" aria-hidden="true" />
+                  Modyfikuj w czacie
+                </Button>
+              )}
             </header>
             <ul className="mt-2 flex flex-col gap-1">
               {plan.exercises.map((exercise) => {
@@ -109,20 +162,37 @@ export function PatientPlanSection({ patientId, testId }: { readonly patientId: 
                   <li key={exercise.mappingId} className="flex items-center justify-between gap-2 text-[14px]">
                     <span className="min-w-0 flex-1 truncate text-foreground">{exercise.name}</span>
                     <span className="shrink-0 tabular-nums text-label-secondary">{exercise.dose}</span>
-                    {planPreview && cardIndex !== undefined && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 shrink-0 text-label-secondary hover:text-foreground"
-                        aria-label={`Podgląd jak u pacjenta: ${exercise.name}`}
-                        title="Jak zobaczy to pacjent"
-                        onClick={() => setPreviewState({ exercises: planPreview.cards, index: cardIndex })}
-                        data-testid={`${testId}-preview-${exerciseTestKey}-btn`}
-                      >
-                        <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
-                      </Button>
-                    )}
+                    <span className="flex shrink-0 items-center gap-0.5">
+                      {onSwapExercise && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          disabled={busy}
+                          className="h-7 w-7 text-label-secondary hover:text-foreground"
+                          aria-label={`Zamień ćwiczenie: ${exercise.name}`}
+                          title="Zamień to ćwiczenie w czacie"
+                          onClick={() => onSwapExercise(plan, exercise.name)}
+                          data-testid={`${testId}-swap-${exerciseTestKey}-btn`}
+                        >
+                          <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Button>
+                      )}
+                      {planPreview && cardIndex !== undefined && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-label-secondary hover:text-foreground"
+                          aria-label={`Podgląd jak u pacjenta: ${exercise.name}`}
+                          title="Jak zobaczy to pacjent"
+                          onClick={() => setPreviewState({ exercises: planPreview.cards, index: cardIndex })}
+                          data-testid={`${testId}-preview-${exerciseTestKey}-btn`}
+                        >
+                          <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Button>
+                      )}
+                    </span>
                   </li>
                 );
               })}

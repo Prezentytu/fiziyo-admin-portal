@@ -17,7 +17,21 @@ import {
 } from './newPatientDetails';
 import { continuesExerciseDiscussion, exerciseSearchTerms, type ExerciseForm } from './exerciseDiscussion';
 import { describeSpec } from './replyText';
-import type { ChatNotice, ChatViewSpec, MissingCapability } from './viewSpec';
+import {
+  inferMissingCapabilityFromRefusal,
+  type ChatNotice,
+  type ChatViewSpec,
+  type MessageAction,
+  type MissingCapability,
+} from './viewSpec';
+
+const EXPLICIT_CREATE_EXERCISE =
+  /^(?:prosz[ęe]\s+)?(?:utw[óo]rz|stw[óo]rz|dodaj)\s+(?:mi\s+)?(?:w[łl]asne|nowe)\s+[ćc]wiczenie\b|^(?:prosz[ęe]\s+)?(?:utw[óo]rz|stw[óo]rz|dodaj)\s+(?:w[łl]asne\s+|nowe\s+)?[ćc]wiczenie\s*:/iu;
+
+function isExplicitCreateExerciseCommand(text: string): boolean {
+  const trimmed = text.trim();
+  return !trimmed.includes('?') && EXPLICIT_CREATE_EXERCISE.test(trimmed);
+}
 
 export type DispatchFailure = 'unavailable' | 'insufficient_credits' | 'unauthorized';
 
@@ -31,6 +45,11 @@ export class ChatDispatchError extends Error {
   }
 }
 
+export interface DispatchStepEvent {
+  label: string;
+  elapsedMs: number;
+}
+
 export interface DispatchResult {
   sessionId: string;
   /** Model's sentence; absent from older backends, then the rules sentence stands in. */
@@ -42,13 +61,17 @@ export interface DispatchResult {
   notice?: ChatNotice;
   /** SPEC-072: missing FiziYo capability reported by backend for 1-click demand vote / suggestion form. */
   missingCapability?: MissingCapability;
+  /** SPEC-076 (pkt 5): kontekstowe chipy CTA dla odpowiedzi Message. */
+  actions?: MessageAction[];
+  /** SPEC-076 (pkt 3): zrealizowane kroki pracy dyspozytora. */
+  steps?: string[];
 }
 
 export type Dispatcher = (
   message: string,
   sessionId?: string,
   signal?: AbortSignal,
-  options?: { clientMessageId?: string; patientId?: string }
+  options?: { clientMessageId?: string; patientId?: string; onStep?: (step: DispatchStepEvent) => void }
 ) => Promise<DispatchResult>;
 
 export interface ResolvedReply {
@@ -59,6 +82,10 @@ export interface ResolvedReply {
   creditsUsed: number;
   notice?: ChatNotice;
   missingCapability?: MissingCapability;
+  /** SPEC-076 (pkt 5): kontekstowe chipy CTA pod odpowiedzią. */
+  actions?: MessageAction[];
+  /** SPEC-076 (pkt 3): zrealizowane kroki pracy dyspozytora. */
+  steps?: string[];
   /** Why the reply came from rules although AI was on; shown once as a quiet note. */
   fallbackReason?: DispatchFailure;
   /** The model's answer waiting for „Czy chodzi o…?”: shown after the „Tak”, without asking the model again. */
@@ -100,6 +127,8 @@ export async function resolveReply(
     /** What earlier messages of the open exchange said about a new patient (`threadNewPatientDetails`). */
     newPatientContext?: NewPatientDetails;
     previousExercise?: ExerciseForm;
+    /** SPEC-076 (pkt 3): live postęp kroków dyspozytora. */
+    onStep?: (step: DispatchStepEvent) => void;
   }
 ): Promise<ResolvedReply> {
   // „Dodaj pacjenta …” needs no model: the form opens at once with what was given, so nothing is asked in the chat.
@@ -111,6 +140,14 @@ export async function resolveReply(
   const known = new Set(options.knownPatientIds);
   if (options.contextPatientId) known.add(options.contextPatientId);
   const requested = singleExerciseRequest(text, options.context.patients);
+  if (requested && isExplicitCreateExerciseCommand(text)) {
+    return {
+      text: 'Sprawdź nazwę i parametry nowego ćwiczenia na karcie.',
+      spec: requested,
+      source: 'rules',
+      creditsUsed: 0,
+    };
+  }
   const previous = options.previousExercise;
   const continuing = !requested && previous?.discussion && continuesExerciseDiscussion(text, options.context.patients);
   const exercise = requested ?? (continuing ? previous : undefined);
@@ -139,7 +176,19 @@ export async function resolveReply(
       const command = catalogCard
         ? `Rozmawiasz z fizjoterapeutą o jednym ćwiczeniu. Gdy fizjoterapeuta szuka ćwiczenia, użyj FindExercises i zwróć ExerciseResults z maksymalnie czterema pasującymi ID. Nazwy pokaże portal. Gdy pyta o wykonanie lub różnice, użyj opisów z katalogu i odpowiedz słownie (Message). Bez układania zestawu. Prośba: ${topic}${continuing ? `\nWiadomość fizjoterapeuty: ${text}` : ''}`
         : text;
-      const result = await options.dispatch(command, options.sessionId, options.signal);
+      const forwardPatientId =
+        !catalogCard &&
+        options.contextPatientId &&
+        matchPatients(text, options.context.patients).kind === 'none'
+          ? options.contextPatientId
+          : undefined;
+      const dispatchOptions =
+        forwardPatientId || options.onStep
+          ? { ...(forwardPatientId ? { patientId: forwardPatientId } : {}), ...(options.onStep ? { onStep: options.onStep } : {}) }
+          : undefined;
+      const result = dispatchOptions
+        ? await options.dispatch(command, options.sessionId, options.signal, dispatchOptions)
+        : await options.dispatch(command, options.sessionId, options.signal);
       if (catalogCard && !result.notice) {
         const model = result.spec;
         const spec: ExerciseForm = {
@@ -177,15 +226,20 @@ export async function resolveReply(
               spec: original,
             }
           : undefined;
+      const finalText = replyText(modelText, spec, options.context);
+      const missingCapability =
+        result.missingCapability ?? inferMissingCapabilityFromRefusal(text, result.text ?? finalText);
       return {
-        text: replyText(modelText, spec, options.context),
+        text: finalText,
         spec,
         source: 'ai',
         sessionId: result.sessionId,
         creditsUsed: result.creditsUsed,
         ...(held ? { held } : {}),
         ...(result.notice && !spec ? { notice: result.notice } : {}),
-        ...(result.missingCapability ? { missingCapability: result.missingCapability } : {}),
+        ...(missingCapability ? { missingCapability } : {}),
+        ...(result.actions && guarded === result.spec ? { actions: result.actions } : {}),
+        ...(result.steps ? { steps: result.steps } : {}),
       };
     } catch (error) {
       const fallbackReason = error instanceof ChatDispatchError ? error.reason : 'unavailable';
@@ -318,7 +372,16 @@ export async function resolveForPatient(
     const cardNamesPatient = spec.component !== 'CreateExercise' && spec.component !== 'Navigate';
     const modelPatientId = result.spec && 'patientId' in result.spec ? result.spec.patientId : undefined;
     const modelText = !cardNamesPatient || modelPatientId === patientId ? result.text : undefined;
-    return { text: replyText(modelText, spec, options.context), spec, source: 'ai', ...session };
+    const finalText = replyText(modelText, spec, options.context);
+    const missingCapability =
+      result.missingCapability ?? inferMissingCapabilityFromRefusal(command, result.text ?? finalText);
+    return {
+      text: finalText,
+      spec,
+      source: 'ai',
+      ...session,
+      ...(missingCapability ? { missingCapability } : {}),
+    };
   } catch (error) {
     return { ...rules(), fallbackReason: error instanceof ChatDispatchError ? error.reason : 'unavailable' };
   }

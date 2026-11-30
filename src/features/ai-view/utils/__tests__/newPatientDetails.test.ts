@@ -117,6 +117,13 @@ describe('parseNewPatientDetails: whatever was given, in any order', () => {
       name: 'Anna Zielińska',
       email: 'anna@example.com',
     });
+
+    const discharge = parseNewPatientDetails(
+      'Dodaj pacjentkę Dorotę Malinowską, 54 lat dorota@audyt.invalid, 10 tyg. po artroskopowej rekonstrukcji nadgrzebieniowego, MRI kontrolne prawidłowe'
+    );
+    expect(discharge.name).toBe('Dorota Malinowska');
+    expect(discharge.email).toBe('dorota@audyt.invalid');
+    expect(discharge.contextLabel).toContain('10 tyg. po artroskopowej rekonstrukcji nadgrzebieniowego');
   });
 });
 

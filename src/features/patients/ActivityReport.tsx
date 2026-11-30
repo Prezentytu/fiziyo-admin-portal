@@ -42,6 +42,9 @@ interface ActivityReportProps {
   readonly onSendPraise?: () => void;
   readonly onEditPlan?: () => void;
   readonly onCall?: () => void;
+  /** SPEC-067: executions saved from the account owner's login, marked in the log. */
+  readonly recordedByOthers?: ReadonlySet<string>;
+  readonly recordedByLabel?: string;
 }
 
 interface PatientAssignmentsQueryItem {
@@ -127,6 +130,8 @@ export function ActivityReport({
   onSendPraise,
   onEditPlan,
   onCall,
+  recordedByOthers,
+  recordedByLabel,
 }: ActivityReportProps) {
   const [lastRefreshedAt, setLastRefreshedAt] = useState<Date>(() => new Date());
 
@@ -443,7 +448,12 @@ export function ActivityReport({
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6">
         <SetProgressCard progress={setProgress} assignments={rawAssignments} className="lg:col-span-1" />
-        <ExerciseExecutionLog progress={exerciseProgress} className="lg:col-span-2" />
+        <ExerciseExecutionLog
+          progress={exerciseProgress}
+          recordedByOthers={recordedByOthers}
+          recordedByLabel={recordedByLabel}
+          className="lg:col-span-2"
+        />
       </div>
     </div>
   );

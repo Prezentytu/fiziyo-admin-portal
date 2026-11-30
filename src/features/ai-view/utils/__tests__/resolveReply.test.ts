@@ -513,4 +513,55 @@ describe('guardCardPatient', () => {
     expect(reply.spec).toEqual({ component: 'SetDraft', patientId: undefined, exerciseIds: ['e1'] });
     expect(reply.text).not.toContain('E2E Pacjent');
   });
+
+  it('passes active contextPatientId on pronoun follow-ups and opens CreateExercise directly for explicit commands (SPEC-075)', async () => {
+    const dispatchSpy = vi.fn<Dispatcher>(async () => ({
+      sessionId: 's-ctx',
+      text: 'Proponuję łagodny zestaw.',
+      spec: { component: 'SetDraft', patientId: 'p-jan', exerciseIds: ['e1'] },
+      creditsUsed: 1,
+    }));
+
+    const pronounReply = await resolveReply('Ułóż mu łagodny zestaw po zabiegu', {
+      useAi: true,
+      context,
+      dispatch: dispatchSpy,
+      contextPatientId: 'p-jan',
+    });
+    expect(dispatchSpy).toHaveBeenCalledWith('Ułóż mu łagodny zestaw po zabiegu', undefined, undefined, {
+      patientId: 'p-jan',
+    });
+    expect(pronounReply.spec).toMatchObject({ component: 'SetDraft', patientId: 'p-jan' });
+
+    const createSpy = vi.fn<Dispatcher>();
+    const createReply = await resolveReply(
+      'Utwórz własne ćwiczenie: Ślizgi ścięgien zginaczy palców przy stole',
+      {
+        useAi: true,
+        context,
+        dispatch: createSpy,
+      }
+    );
+    expect(createSpy).not.toHaveBeenCalled();
+    expect(createReply).toMatchObject({
+      source: 'rules',
+      creditsUsed: 0,
+      spec: { component: 'CreateExercise', name: 'Ślizgi ścięgien zginaczy palców przy stole' },
+    });
+  });
+
+  it('infers missingCapability from AI refusal even next to PatientPeek or Message (SPEC-075 / H-W4)', async () => {
+    const dispatchRefusal: Dispatcher = async () => ({
+      sessionId: 's-ref',
+      text: 'Tego jeszcze nie umiem — nie wysyłam SMS ani nie wystawiam faktur.',
+      spec: { component: 'PatientPeek', patientId: 'p-jan' },
+      creditsUsed: 1,
+    });
+    const reply = await resolveReply('Wyślij Janowi Kowalskiemu SMS i fakturę na 200 zł', {
+      useAi: true,
+      context,
+      dispatch: dispatchRefusal,
+    });
+    expect(reply.missingCapability?.code).toBe('patient-messaging-sms');
+  });
 });

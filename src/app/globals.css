@@ -1540,6 +1540,8 @@ input[type="number"] {
 .chat-float-mark__glow {
   position: absolute;
   inset: -4px -4px 2px;
+  z-index: 0;
+  pointer-events: none;
   border-radius: 9999px;
   background: radial-gradient(circle, color-mix(in oklab, var(--tint) 45%, transparent) 0%, transparent 70%);
   filter: blur(3px);
@@ -1548,8 +1550,10 @@ input[type="number"] {
 
 .chat-float-mark__icon {
   position: relative;
+  z-index: 1;
   width: 20px;
   height: 20px;
+  will-change: transform;
   animation: chat-float 2.8s ease-in-out infinite;
 }
 
@@ -1557,6 +1561,8 @@ input[type="number"] {
   position: absolute;
   bottom: 0;
   left: 6px;
+  z-index: 0;
+  pointer-events: none;
   width: 12px;
   height: 2.5px;
   border-radius: 9999px;

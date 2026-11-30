@@ -93,11 +93,45 @@ const STOP_WORDS = new Set([
   'jakies',
   'jakie',
   'kilka',
+  // Ograniczenia techniczne i czasowe nie są frazami wyszukiwania ćwiczeń w katalogu (SPEC-075 / H-K3).
+  'zakaz',
+  'bez',
+  'nie',
+  'wolno',
+  'unikaj',
+  'wyklucz',
+  'sprzet',
+  'sprzetu',
+  'sprzetem',
+  'specjalistycznego',
+  'minut',
+  'minuty',
+  'minuta',
+  'min',
+  'max',
+  'maks',
+  'tygodni',
+  'tygodnie',
+  'tygodnia',
+  'dziennie',
+  'razy',
+  'lat',
+  'lata',
+  'roku',
+  'tel',
+  'telefon',
+  'email',
+  'mail',
 ]);
+
+// Usuwa klauzule przeciwwskazań/zakazów („zakaz Valsalvy, leżenia płasko; unikaj rotacji”), zanim słowa trafią do szukajki.
+const NEGATION_CLAUSE =
+  /(?:^|[,;.!\n])\s*(?:zakaz\w*|nie\s+wolno|unikaj\w*|wyklucz\w*|przeciwwskazani\w*|bez\s+(?:sprz[eę]t\w*|kl[eę]k\w*|le[żz]eni\w*|pod[łl]og\w*|valsalvy?))[^,;.!\n]*/giu;
 
 function topicWords(text: string, consumedWords: readonly string[]): string[] {
   const consumed = new Set(consumedWords);
-  return tokenizeWords(text).filter((word) => word.length >= 3 && !STOP_WORDS.has(word) && !consumed.has(word));
+  const positiveText = text.replace(NEGATION_CLAUSE, ' ');
+  return tokenizeWords(positiveText).filter((word) => word.length >= 3 && !STOP_WORDS.has(word) && !consumed.has(word));
 }
 
 function setScore(set: MatchableSet, topic: readonly string[]): number {
@@ -192,7 +226,6 @@ function routeCommand(
   if (exercise) return exercise;
 
   const target = navigateTarget(normalized);
-  if (target && !SET_PATTERN.test(normalized)) return { component: 'Navigate', route: target[1] };
 
   const patientMatch = matchPatients(text, context.patients);
   if (!options.patientId) {

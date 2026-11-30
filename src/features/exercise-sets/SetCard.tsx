@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { ImagePlaceholder } from '@/components/shared/ImagePlaceholder';
-import { getMediaUrl } from '@/utils/mediaUrl';
+import { getExerciseCardPreview } from '@/features/exercises/utils/exerciseCardPreview';
 import { HIDE_EXERCISE_TAGS } from '@/components/shared/exercise';
 import { estimateSetSeconds } from '@/features/exercise-sets/utils/setDuration';
 import type { ExerciseTag } from '@/types/apollo';
@@ -140,7 +140,8 @@ export function SetCard({ set, tagsMap, onView, onEdit, onDelete, onDuplicate, o
   const allExerciseImages = useMemo(() => {
     return (set.exerciseMappings || [])
       .map((m) => ({
-        url: getMediaUrl(m.exercise?.imageUrl || m.exercise?.images?.[0]),
+        // Bez zdjęcia klatka z filmu YouTube (ćwiczenia z samym filmem).
+        url: m.exercise ? getExerciseCardPreview(m.exercise).imageUrl : undefined,
         name: m.exercise?.name || 'Ćwiczenie',
       }))
       .filter((img) => img.url);
@@ -388,9 +389,7 @@ export function SetCard({ set, tagsMap, onView, onEdit, onDelete, onDuplicate, o
                 {aggregatedTags.slice(0, 2).map((tag, index) => (
                   <span key={tag.id} className="flex items-center gap-1.5">
                     {index > 0 && <span className="text-muted-foreground/40">•</span>}
-                    <span className="text-tint font-semibold truncate max-w-[80px]">
-                      {tag.name}
-                    </span>
+                    <span className="text-tint font-semibold truncate max-w-[80px]">{tag.name}</span>
                   </span>
                 ))}
                 {aggregatedTags.length > 2 && (

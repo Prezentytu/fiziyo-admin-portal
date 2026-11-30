@@ -150,7 +150,13 @@ describe('karta nowego ćwiczenia po wyjściu z czatu i powrocie', () => {
     render(<CreateExerciseCard spec={specWithNote} testId="card" messageId="m-credits" />);
 
     expect(screen.getByTestId('card-generate-btn')).toHaveTextContent('Generuj opis (−4 kredyty)');
+    expect(screen.getByTestId('card-include-image-checkbox').parentElement).toHaveTextContent(
+      'Dołącz grafikę AI (+5 kredytów)'
+    );
     expect(screen.getByTestId('card-credits-hint')).toHaveTextContent('4 kredyty AI');
+    fireEvent.click(screen.getByTestId('card-include-image-checkbox'));
+    expect(screen.getByTestId('card-credits-hint')).toHaveTextContent('Razem: 9 kredytów AI (4 za opis i parametry + 5 za grafikę)');
+    fireEvent.click(screen.getByTestId('card-include-image-checkbox'));
 
     fireEvent.click(screen.getByTestId('card-generate-btn'));
     await act(async () => {

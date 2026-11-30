@@ -5,6 +5,7 @@ import { BookOpen, ClipboardList, EyeOff, Eye, FlaskConical, FolderKanban, Mic, 
 
 import { Button } from '@/components/ui/button';
 import { useAvailableExercises } from '../useAvailableExercises';
+import { isInternalTestExercise } from '../utils/exerciseAlternatives';
 import { useChatSession } from '../ChatSessionContext';
 
 const HIDDEN_STORAGE_KEY = 'fiziyo:chat-onboarding-hidden';
@@ -58,7 +59,9 @@ export function OnboardingShowcase({ disabled, onSend }: OnboardingShowcaseProps
   };
 
   const startSafeDemo = () => {
-    const sampleIds = exercises.slice(0, 3).map((exercise) => exercise.id);
+    const cleanExercises = exercises.filter((exercise) => !isInternalTestExercise(exercise.name));
+    const sampleSource = cleanExercises.length > 0 ? cleanExercises : exercises;
+    const sampleIds = sampleSource.slice(0, 3).map((exercise) => exercise.id);
     if (sampleIds.length > 0) {
       appendExchange('Wypróbuj na próbce (nic nie zapisuje)', {
         text: 'To bezpieczny szkic testowy — możesz pozmieniać parametry, podejrzeć ćwiczenia i sprawdzić wydruk PDF. Nic nie trafi do bazy, dopóki tego nie zapiszesz.',

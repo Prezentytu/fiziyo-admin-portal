@@ -25,3 +25,15 @@ export function getExerciseCardPreview(exercise: ExerciseCardPreviewInput): Exer
   const posterUrl = getYouTubePosterUrl(videoUrl);
   return posterUrl ? { imageUrl: posterUrl, hasVideoWithoutFrame: false } : { hasVideoWithoutFrame: true };
 }
+
+/**
+ * Okładka zestawu: pierwsze zdjęcie ćwiczenia, które je ma (w kolejności zestawu), a gdy żadne nie ma
+ * zdjęcia — klatka z pierwszego filmu YouTube. `undefined`, gdy nie ma ani jednego, ani drugiego.
+ */
+export function getSetCoverImageUrl(
+  exercises: readonly (ExerciseCardPreviewInput | null | undefined)[] | null | undefined
+): string | undefined {
+  const list = (exercises ?? []).filter((exercise): exercise is ExerciseCardPreviewInput => Boolean(exercise));
+  const photo = list.map((exercise) => getExerciseCardPreview({ ...exercise, videoUrl: null }).imageUrl).find(Boolean);
+  return photo ?? list.map((exercise) => getExerciseCardPreview(exercise).imageUrl).find(Boolean);
+}
