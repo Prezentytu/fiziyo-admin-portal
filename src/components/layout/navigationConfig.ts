@@ -29,7 +29,7 @@ export interface NavigationItem {
 interface NavigationAccess {
   verificationScopes: VerificationScope[];
   verificationPendingCount: number;
-  /** SPEC-075: licznik próśb o wizytę; `null`, gdy wizyty są wyłączone w gabinecie (flaga appointmentRequests). */
+  /** SPEC-077: licznik próśb o wizytę; `null`, gdy wizyty są wyłączone w gabinecie (flaga appointmentRequests). */
   appointmentRequestsCount?: number | null;
 }
 

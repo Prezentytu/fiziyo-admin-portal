@@ -1,4 +1,4 @@
-// SPEC-075: prośba o wizytę bez czatu. Typy odwzorowują backend/schema.graphql (fizjo-app).
+// SPEC-077: prośba o wizytę bez czatu. Typy odwzorowują backend/schema.graphql (fizjo-app).
 
 export type AppointmentMode = 'PHONE' | 'IN_APP' | 'LINK';
 export type AppointmentRecipient = 'LEAD_THERAPIST' | 'STAFF' | 'OWNERS_AND_ADMINS';

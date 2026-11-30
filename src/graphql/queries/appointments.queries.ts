@@ -1,7 +1,7 @@
 import { gql, type TypedDocumentNode } from '@apollo/client';
 import type { AppointmentAgendaItem, AppointmentRequestQueueItem, AppointmentSettings } from '@/graphql/types';
 
-// SPEC-075. Gabinet i użytkownik idą z tokenu backendu; żadne zapytanie nie przyjmuje organizationId.
+// SPEC-077. Gabinet i użytkownik idą z tokenu backendu; żadne zapytanie nie przyjmuje organizationId.
 
 export const APPOINTMENT_REQUEST_FIELDS = gql`
   fragment AppointmentRequestQueueFields on AppointmentRequestQueueItem {

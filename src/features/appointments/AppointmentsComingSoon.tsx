@@ -30,7 +30,7 @@ const upcomingFeatures = [
   },
 ];
 
-/** Strona bez flagi appointmentRequests: zapowiedź jak przed SPEC-075 (poza menu). */
+/** Strona bez flagi appointmentRequests: zapowiedź jak przed SPEC-077 (poza menu). */
 export function AppointmentsComingSoon() {
   return (
     <PageSheet contentClassName="gap-6">

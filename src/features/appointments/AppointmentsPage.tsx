@@ -13,7 +13,7 @@ import { useAppointmentAccess, useAppointmentRequestsOpenCount } from './useAppo
 
 type Tab = 'requests' | 'agenda' | 'settings';
 
-/** SPEC-075: strona „Wizyty” – prośby (P1), najbliższe (P4) i ustawienia (P3). Bez flagi: zapowiedź jak dotąd. */
+/** SPEC-077: strona „Wizyty” – prośby (P1), najbliższe (P4) i ustawienia (P3). Bez flagi: zapowiedź jak dotąd. */
 export function AppointmentsPage() {
   const { organizationId, settings, loading, error, refetch } = useAppointmentAccess();
   const openCount = useAppointmentRequestsOpenCount(Boolean(settings));

@@ -10,7 +10,7 @@ import type {
   AppointmentAgendaItem,
 } from '@/graphql/types';
 
-// SPEC-075: logika ekranów wizyt w portalu. Reguły domenowe pilnuje backend; tu tylko to, co UI musi wiedzieć zawczasu.
+// SPEC-077: logika ekranów wizyt w portalu. Reguły domenowe pilnuje backend; tu tylko to, co UI musi wiedzieć zawczasu.
 
 export const APPOINTMENTS_PATH = '/appointments';
 export const APPOINTMENT_REQUESTS_POLL_MS = 120_000;

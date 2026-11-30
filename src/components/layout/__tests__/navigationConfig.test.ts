@@ -30,7 +30,7 @@ describe('buildNavigationItems', () => {
     expect(items[4]).toMatchObject({ href: '/organization/verification', badge: 3 });
   });
 
-  it('adds Wizyty with the open request count only when appointments are enabled (SPEC-075)', () => {
+  it('adds Wizyty with the open request count only when appointments are enabled (SPEC-077)', () => {
     const off = buildNavigationItems({
       verificationScopes: [],
       verificationPendingCount: 0,

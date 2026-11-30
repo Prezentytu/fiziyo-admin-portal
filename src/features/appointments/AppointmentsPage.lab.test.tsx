@@ -12,7 +12,7 @@ vi.mock('@/contexts/OrganizationContext', () => ({
   useOrganization: () => ({ currentOrganization: organization, isLoading: false, isSwitching: false }),
 }));
 
-// SPEC-075: integracja z lokalnym API z gałęzi backendu (port 5091, zasiew `wizyty_lab.py`). Uruchamiaj z plikiem
+// SPEC-077: integracja z lokalnym API z gałęzi backendu (port 5091, zasiew `wizyty_lab.py`). Uruchamiaj z plikiem
 // tokenów w APPOINTMENTS_LAB_SESSIONS; bez niego test jest pomijany (CI nie ma lokalnego API).
 const sessionsPath = process.env.APPOINTMENTS_LAB_SESSIONS;
 const api = process.env.APPOINTMENTS_LAB_API ?? 'http://localhost:5091/graphql';

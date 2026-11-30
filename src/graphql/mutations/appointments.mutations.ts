@@ -9,7 +9,7 @@ import type {
   UpdateAppointmentSettingsInput,
 } from '@/graphql/types';
 
-// SPEC-075: pięć odpowiedzi gabinetu, zmiany wizyt i ustawienia. Gabinet z tokenu backendu.
+// SPEC-077: pięć odpowiedzi gabinetu, zmiany wizyt i ustawienia. Gabinet z tokenu backendu.
 
 export const CONFIRM_APPOINTMENT_REQUEST_MUTATION: TypedDocumentNode<
   { confirmAppointmentRequest: AppointmentRequestQueueItem },
