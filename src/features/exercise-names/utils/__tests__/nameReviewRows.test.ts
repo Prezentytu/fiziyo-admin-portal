@@ -15,6 +15,7 @@ import {
   nameReviewItems,
   NO_FAMILY_LABEL,
   nextRowId,
+  nextWithoutProposal,
   orderedRows,
   orderDecisions,
   parseNameReviewUrl,
@@ -118,6 +119,17 @@ describe('filterRows', () => {
     expect(filterRows(rows, { ...base, query: 'PODCIAGANIE wasko' }).map((r) => r.exerciseId)).toEqual(['chin']);
     expect(filterRows(rows, { ...base, query: 'lezenie' }).map((r) => r.exerciseId)).toEqual(['bug']);
     expect(filterRows(rows, { ...base, query: 'drążku' }).map((r) => r.exerciseId)).toEqual(['pull']);
+  });
+});
+
+describe('nextWithoutProposal', () => {
+  it('takes rows to review without a proposal in list order, up to the count', () => {
+    const second = row('second', 'Krążenia bioder', { reason: 'Brak danych' });
+    const third = row('third', 'Krążenia barków', null);
+    const list = [pull, plain, bug, second, chin, third];
+    expect(nextWithoutProposal(list, 2)).toEqual(['plain', 'second']);
+    expect(nextWithoutProposal(list, 50)).toEqual(['plain', 'second', 'third']);
+    expect(nextWithoutProposal([pull, bug], 20)).toEqual([]);
   });
 });
 
@@ -287,6 +299,8 @@ describe('nameReviewKeyAction', () => {
     expect(nameReviewKeyAction({ key: 'ArrowUp', inTextField: false })).toBe('previous');
     expect(nameReviewKeyAction({ key: 'n', inTextField: false })).toBe('keepName');
     expect(nameReviewKeyAction({ key: 'n', inTextField: true })).toBeNull();
+    expect(nameReviewKeyAction({ key: 'g', inTextField: false })).toBe('regenerate');
+    expect(nameReviewKeyAction({ key: 'g', inTextField: true })).toBeNull();
     expect(nameReviewKeyAction({ key: 'Enter', inTextField: true })).toBe('done');
     expect(nameReviewKeyAction({ key: 'f', metaKey: true, inTextField: false })).toBeNull();
   });

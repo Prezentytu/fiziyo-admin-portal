@@ -73,6 +73,17 @@ export function hasProposal(row: ExerciseNameReviewRow): boolean {
   return Boolean(row.proposal?.proposedName);
 }
 
+/** Most exercises one generation call takes (backend limit). */
+export const MAX_GENERATION_IDS = 500;
+
+/** The first `count` rows, in list order, still to review and without an AI proposal: „Następne N”. */
+export function nextWithoutProposal(rows: ReadonlyArray<ExerciseNameReviewRow>, count: number): string[] {
+  return rows
+    .filter((row) => !isDone(row) && !hasProposal(row))
+    .slice(0, Math.min(count, MAX_GENERATION_IDS))
+    .map((row) => row.exerciseId);
+}
+
 export function effectiveIsPillar(row: ExerciseNameReviewRow, draft?: NameReviewDraft): boolean {
   return (draft ?? initialDraft(row)).isPillar;
 }
