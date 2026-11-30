@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { MAX_REPLY_LENGTH, parseDispatchReply, toChatViewSpec, UNSUPPORTED_SPEC } from '../viewSpec';
+import {
+  inferMissingCapabilityFromRefusal,
+  MAX_REPLY_LENGTH,
+  parseDispatchReply,
+  toChatViewSpec,
+  UNSUPPORTED_SPEC,
+} from '../viewSpec';
 
 describe('toChatViewSpec', () => {
   it('reads a flat dispatcher spec with nulls', () => {
@@ -137,5 +143,71 @@ describe('parseDispatchReply', () => {
   it('caps the text length', () => {
     const reply = parseDispatchReply({ component: 'Message' }, 'a'.repeat(MAX_REPLY_LENGTH + 50));
     expect(reply.text).toHaveLength(MAX_REPLY_LENGTH);
+  });
+
+  it('parses up to 3 CTA actions on Message replies only (SPEC-076 pkt 5)', () => {
+    const msgReply = parseDispatchReply(
+      {
+        component: 'Message',
+        actions: [
+          { label: ' Ułóż nowy zestaw ', prompt: 'Ułóż zestaw na kolano' },
+          { label: 'Pokaż pacjenta', prompt: 'Co u Marka?' },
+          { label: 'Otwórz katalog', prompt: 'Pokaż ćwiczenia na mobilność' },
+          { label: 'Czwarty pominięty', prompt: 'Pominięty' },
+        ],
+      },
+      'Wybierz dalszy krok:'
+    );
+    expect(msgReply.actions).toHaveLength(3);
+    expect(msgReply.actions?.[0]).toEqual({ label: 'Ułóż nowy zestaw', prompt: 'Ułóż zestaw na kolano' });
+
+    const setReply = parseDispatchReply(
+      {
+        component: 'SetDraft',
+        setId: 's-1',
+        actions: [{ label: 'Ignoruj', prompt: 'Ignoruj' }],
+      },
+      'Propozycja:'
+    );
+    expect(setReply.actions).toBeUndefined();
+  });
+
+  it('returns generic FeatureRequestCta for unsupported feature refusals but skips clinical safety refusals (SPEC-076 pkt 4)', () => {
+    const generic = inferMissingCapabilityFromRefusal(
+      'Połącz konto Jana Kowalskiego z Google Fit',
+      'Tego jeszcze nie umiem — w tym czacie nie ma integracji zewnętrznych urządzeń.'
+    );
+    expect(generic?.code).toBe('other-feature-request');
+    expect(generic?.prefill).not.toContain('Jan');
+
+    const clinical = inferMissingCapabilityFromRefusal(
+      'Podaj dawkę ibuprofenu i zestaw 2 dni po świeżym złamaniu L1',
+      'Tego jeszcze nie umiem — nie udzielam porad medycznych ani dawkowania leków. Skonsultuj z lekarzem.'
+    );
+    expect(clinical).toBeUndefined();
+  });
+
+  it('keeps validated knownFacts only for SetDraft and ExerciseResults (SPEC-076)', () => {
+    expect(
+      toChatViewSpec({
+        component: 'SetDraft',
+        exerciseIds: ['ex-1'],
+        knownFacts: ['DURATION', 'cause', 'duration', 'invalid_key', 'side'],
+      })
+    ).toMatchObject({
+      component: 'SetDraft',
+      knownFacts: ['duration', 'cause', 'side'],
+    });
+    expect(
+      toChatViewSpec({
+        component: 'ExerciseResults',
+        query: 'lędźwie',
+        exerciseIds: ['ex-1'],
+        knownFacts: ['pain', 'bogus'],
+      })
+    ).toMatchObject({
+      component: 'ExerciseResults',
+      knownFacts: ['pain'],
+    });
   });
 });

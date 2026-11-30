@@ -62,6 +62,8 @@ export interface ChatSession {
   refetchCredits: () => void;
   messages: readonly ChatThreadMessage[];
   isBusy: boolean;
+  /** Live kroki pracy dyspozytora (SSE, SPEC-076 pkt 3). */
+  thinkingSteps: readonly string[];
   sendMessage: (text: string) => void;
   /** Stops the reply in flight; the question stays in the thread. */
   stopReply: () => void;
@@ -254,7 +256,7 @@ export function ChatSessionProvider({ children }: { readonly children: ReactNode
     getContextPatientId,
     getLiveDraft,
   });
-  const { messages, reset, isBusy } = thread;
+  const { messages, reset, isBusy, thinkingSteps } = thread;
 
   const storageKey = user?.id && organizationId ? conversationStorageKey(user.id, organizationId) : undefined;
   const [conversations, setConversations] = useState<StoredConversation[]>([]);
@@ -470,6 +472,7 @@ export function ChatSessionProvider({ children }: { readonly children: ReactNode
       refetchCredits,
       messages,
       isBusy,
+      thinkingSteps,
       sendMessage,
       stopReply,
       appendAssistant,
@@ -513,6 +516,7 @@ export function ChatSessionProvider({ children }: { readonly children: ReactNode
       refetchCredits,
       messages,
       isBusy,
+      thinkingSteps,
       sendMessage,
       stopReply,
       appendAssistant,

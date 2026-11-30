@@ -44,9 +44,11 @@ export type ChatViewSpec =
       addedExerciseId?: string;
       /** SPEC-061: proposed warm-up, a subset of `exerciseIds`; the therapist can clear it before saving. */
       warmupExerciseIds?: string[];
+      /** SPEC-076: semantyczne fakty znane z wiadomości, wygaszające zbędne pytania ClarifyChips. */
+      knownFacts?: string[];
     }
   | { component: 'AssignSummary'; patientId: string; setId: string }
-  | { component: 'ExerciseResults'; query: string; exerciseIds: string[]; patientId?: string; forSet?: SetDraftReturn }
+  | { component: 'ExerciseResults'; query: string; exerciseIds: string[]; patientId?: string; forSet?: SetDraftReturn; knownFacts?: string[] }
   | { component: 'PatientPeek'; patientId?: string; filter?: 'inactive' }
   | { component: 'Navigate'; route: NavigateRoute }
   | {
@@ -102,6 +104,19 @@ export const MISSING_CAPABILITY_SCHEMA = z.object({
   prefill: z.string().trim().min(1).max(600),
 });
 
+/** SPEC-076 (pkt 5): kontekstowy przycisk kolejnego kroku pod odpowiedzią Message. */
+export interface MessageAction {
+  label: string;
+  prompt: string;
+}
+
+export const MAX_MESSAGE_ACTIONS = 3;
+
+export const MESSAGE_ACTION_SCHEMA = z.object({
+  label: z.string().trim().min(1).max(60),
+  prompt: z.string().trim().min(1).max(240),
+});
+
 export type ChatViewComponent = ChatViewSpec['component'];
 
 const optionalText = z
@@ -114,6 +129,26 @@ const idList = z
   .nullish()
   .transform((ids) => [...new Set((ids ?? []).map((id) => id.trim()).filter(Boolean))].slice(0, MAX_IDS));
 
+const KNOWN_FACT_KEYS = new Set([
+  'area',
+  'side',
+  'symptom',
+  'cause',
+  'duration',
+  'pain',
+  'level',
+  'equipment',
+  'age',
+  'goal',
+]);
+
+const knownFactsList = z
+  .array(z.string())
+  .nullish()
+  .transform((facts) =>
+    [...new Set((facts ?? []).map((f) => f.trim().toLowerCase()).filter((f) => KNOWN_FACT_KEYS.has(f)))]
+  );
+
 /** Wire shape of `POST /api/chat/dispatch` → `spec`; every field except `component` may be null. */
 const RAW_SPEC_SCHEMA = z.object({
   component: z.string(),
@@ -123,6 +158,7 @@ const RAW_SPEC_SCHEMA = z.object({
   replacesAssignmentId: optionalText,
   exerciseIds: idList,
   warmupExerciseIds: idList,
+  knownFacts: knownFactsList,
   query: optionalText,
   filter: optionalText,
   route: optionalText,
@@ -181,6 +217,7 @@ export function toChatViewSpec(input: unknown): ChatViewSpec {
         exerciseIds: raw.exerciseIds,
         note: raw.note,
         ...warmupOf(raw.exerciseIds, raw.warmupExerciseIds),
+        ...(raw.knownFacts.length > 0 ? { knownFacts: raw.knownFacts } : {}),
       };
     case 'AssignSummary':
       if (raw.patientId && raw.setId) return { component: 'AssignSummary', patientId: raw.patientId, setId: raw.setId };
@@ -193,6 +230,7 @@ export function toChatViewSpec(input: unknown): ChatViewSpec {
         query: raw.query ?? '',
         exerciseIds: raw.exerciseIds,
         patientId: raw.patientId,
+        ...(raw.knownFacts.length > 0 ? { knownFacts: raw.knownFacts } : {}),
       };
     case 'PatientPeek':
       if (raw.patientId) return { component: 'PatientPeek', patientId: raw.patientId };
@@ -245,6 +283,8 @@ export interface DispatchReply {
   spec?: ChatViewSpec;
   /** SPEC-072: brakująca funkcja FiziYo — otwiera CTA „+1 Potrzebuję tego” / FeedbackDialog (Sugestia). */
   missingCapability?: MissingCapability;
+  /** SPEC-076 (pkt 5): kontekstowe przyciski kolejnego kroku dla odpowiedzi Message. */
+  actions?: MessageAction[];
 }
 
 function parseMissingCapability(rawSpec: unknown): MissingCapability | undefined {
@@ -252,6 +292,19 @@ function parseMissingCapability(rawSpec: unknown): MissingCapability | undefined
   const candidate = (rawSpec as { missingCapability?: unknown }).missingCapability;
   const parsed = MISSING_CAPABILITY_SCHEMA.safeParse(candidate);
   return parsed.success ? parsed.data : undefined;
+}
+
+function parseMessageActions(rawSpec: unknown): MessageAction[] | undefined {
+  if (typeof rawSpec !== 'object' || rawSpec === null) return undefined;
+  const candidate = (rawSpec as { actions?: unknown }).actions;
+  if (!Array.isArray(candidate) || candidate.length === 0) return undefined;
+  const actions: MessageAction[] = [];
+  for (const item of candidate) {
+    const parsed = MESSAGE_ACTION_SCHEMA.safeParse(item);
+    if (parsed.success) actions.push(parsed.data);
+    if (actions.length === MAX_MESSAGE_ACTIONS) break;
+  }
+  return actions.length > 0 ? actions : undefined;
 }
 
 /**
@@ -268,8 +321,13 @@ export function parseDispatchReply(rawSpec: unknown, rawText: unknown): Dispatch
     if (isOtherTherapist) {
       return { text: text ?? PATIENT_UNDER_OTHER_THERAPIST_MESSAGE, notice: PATIENT_OTHER_THERAPIST_NOTICE };
     }
+    const actions = parseMessageActions(rawSpec);
     return text
-      ? { text, ...(missingCapability ? { missingCapability } : {}) }
+      ? {
+          text,
+          ...(missingCapability ? { missingCapability } : {}),
+          ...(actions ? { actions } : {}),
+        }
       : { spec: UNSUPPORTED_SPEC, ...(missingCapability ? { missingCapability } : {}) };
   }
   return { text, spec: toChatViewSpec(rawSpec), ...(missingCapability ? { missingCapability } : {}) };
@@ -316,9 +374,20 @@ const CAPABILITY_RULES: ReadonlyArray<{
   },
 ];
 
+const CLINICAL_SAFETY_REFUSAL =
+  /\b(?:porad\w*\s+medyczn|dawkowani\w*\s+lek|skonsultuj\s+z\s+lekarz|z\s+lekarzem\s+prowadz|zgoda\s+lekarz|poza\s+(?:pracą|zakresem\s+pracy)\s+gabinetu|śwież\w*\s+złamani|czerwonych\s+flag)\b/iu;
+
+const GENERIC_FEATURE_REQUEST: MissingCapability = {
+  code: 'other-feature-request',
+  label: 'Zaproponuj tę funkcję w FiziYo',
+  prefill:
+    'Potrzebuję w Fizjoasystencie nowej funkcji lub usprawnienia, którego teraz nie obsługuje (opisz krótko cel gabinetowy, bez danych pacjenta): ',
+};
+
 /**
- * Kliencki detektor zapasowy `FeatureRequestCta` (SPEC-075 / H-W4): gdy model odmówi nieobsługiwanej funkcji
- * (także obok karty `PatientPeek` / `Clarify`) albo starszy backend nie dołączy `missingCapability`.
+ * Kliencki detektor zapasowy `FeatureRequestCta` (SPEC-075 / H-W4 + SPEC-076 pkt 4): gdy model odmówi
+ * nieobsługiwanej funkcji (także spoza predefiniowanej listy kategorii), pokazujemy CTA propozycji
+ * usprawnienia — z wykluczeniem klinicznych odmów bezpieczeństwa i porad medycznych.
  */
 export function inferMissingCapabilityFromRefusal(
   requestText: string,
@@ -326,5 +395,8 @@ export function inferMissingCapabilityFromRefusal(
 ): MissingCapability | undefined {
   if (!replyText || !REFUSAL_PHRASE.test(replyText)) return undefined;
   const combined = `${requestText}\n${replyText}`;
-  return CAPABILITY_RULES.find((rule) => rule.pattern.test(combined))?.capability;
+  const matched = CAPABILITY_RULES.find((rule) => rule.pattern.test(combined))?.capability;
+  if (matched) return matched;
+  if (CLINICAL_SAFETY_REFUSAL.test(combined)) return undefined;
+  return GENERIC_FEATURE_REQUEST;
 }

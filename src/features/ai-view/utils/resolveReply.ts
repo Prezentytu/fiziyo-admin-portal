@@ -17,7 +17,13 @@ import {
 } from './newPatientDetails';
 import { continuesExerciseDiscussion, exerciseSearchTerms, type ExerciseForm } from './exerciseDiscussion';
 import { describeSpec } from './replyText';
-import { inferMissingCapabilityFromRefusal, type ChatNotice, type ChatViewSpec, type MissingCapability } from './viewSpec';
+import {
+  inferMissingCapabilityFromRefusal,
+  type ChatNotice,
+  type ChatViewSpec,
+  type MessageAction,
+  type MissingCapability,
+} from './viewSpec';
 
 const EXPLICIT_CREATE_EXERCISE =
   /^(?:prosz[ęe]\s+)?(?:utw[óo]rz|stw[óo]rz|dodaj)\s+(?:mi\s+)?(?:w[łl]asne|nowe)\s+[ćc]wiczenie\b|^(?:prosz[ęe]\s+)?(?:utw[óo]rz|stw[óo]rz|dodaj)\s+(?:w[łl]asne\s+|nowe\s+)?[ćc]wiczenie\s*:/iu;
@@ -39,6 +45,11 @@ export class ChatDispatchError extends Error {
   }
 }
 
+export interface DispatchStepEvent {
+  label: string;
+  elapsedMs: number;
+}
+
 export interface DispatchResult {
   sessionId: string;
   /** Model's sentence; absent from older backends, then the rules sentence stands in. */
@@ -50,13 +61,17 @@ export interface DispatchResult {
   notice?: ChatNotice;
   /** SPEC-072: missing FiziYo capability reported by backend for 1-click demand vote / suggestion form. */
   missingCapability?: MissingCapability;
+  /** SPEC-076 (pkt 5): kontekstowe chipy CTA dla odpowiedzi Message. */
+  actions?: MessageAction[];
+  /** SPEC-076 (pkt 3): zrealizowane kroki pracy dyspozytora. */
+  steps?: string[];
 }
 
 export type Dispatcher = (
   message: string,
   sessionId?: string,
   signal?: AbortSignal,
-  options?: { clientMessageId?: string; patientId?: string }
+  options?: { clientMessageId?: string; patientId?: string; onStep?: (step: DispatchStepEvent) => void }
 ) => Promise<DispatchResult>;
 
 export interface ResolvedReply {
@@ -67,6 +82,10 @@ export interface ResolvedReply {
   creditsUsed: number;
   notice?: ChatNotice;
   missingCapability?: MissingCapability;
+  /** SPEC-076 (pkt 5): kontekstowe chipy CTA pod odpowiedzią. */
+  actions?: MessageAction[];
+  /** SPEC-076 (pkt 3): zrealizowane kroki pracy dyspozytora. */
+  steps?: string[];
   /** Why the reply came from rules although AI was on; shown once as a quiet note. */
   fallbackReason?: DispatchFailure;
   /** The model's answer waiting for „Czy chodzi o…?”: shown after the „Tak”, without asking the model again. */
@@ -108,6 +127,8 @@ export async function resolveReply(
     /** What earlier messages of the open exchange said about a new patient (`threadNewPatientDetails`). */
     newPatientContext?: NewPatientDetails;
     previousExercise?: ExerciseForm;
+    /** SPEC-076 (pkt 3): live postęp kroków dyspozytora. */
+    onStep?: (step: DispatchStepEvent) => void;
   }
 ): Promise<ResolvedReply> {
   // „Dodaj pacjenta …” needs no model: the form opens at once with what was given, so nothing is asked in the chat.
@@ -161,8 +182,12 @@ export async function resolveReply(
         matchPatients(text, options.context.patients).kind === 'none'
           ? options.contextPatientId
           : undefined;
-      const result = forwardPatientId
-        ? await options.dispatch(command, options.sessionId, options.signal, { patientId: forwardPatientId })
+      const dispatchOptions =
+        forwardPatientId || options.onStep
+          ? { ...(forwardPatientId ? { patientId: forwardPatientId } : {}), ...(options.onStep ? { onStep: options.onStep } : {}) }
+          : undefined;
+      const result = dispatchOptions
+        ? await options.dispatch(command, options.sessionId, options.signal, dispatchOptions)
         : await options.dispatch(command, options.sessionId, options.signal);
       if (catalogCard && !result.notice) {
         const model = result.spec;
@@ -213,6 +238,8 @@ export async function resolveReply(
         ...(held ? { held } : {}),
         ...(result.notice && !spec ? { notice: result.notice } : {}),
         ...(missingCapability ? { missingCapability } : {}),
+        ...(result.actions && guarded === result.spec ? { actions: result.actions } : {}),
+        ...(result.steps ? { steps: result.steps } : {}),
       };
     } catch (error) {
       const fallbackReason = error instanceof ChatDispatchError ? error.reason : 'unavailable';

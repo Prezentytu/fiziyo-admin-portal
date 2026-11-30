@@ -783,7 +783,7 @@ export function SetDraftCard({ spec, testId, messageId, chosen, request }: CardP
       {!set && !locked && spec.note && (
         <ClarifyChips
           hint="Zaznacz odpowiedzi, trafią gotowe do wiadomości, a lepiej dobiorę ćwiczenia."
-          questions={draftClarifyQuestions({ request, note: spec.note })}
+          questions={draftClarifyQuestions({ request, note: spec.note, knownFacts: spec.knownFacts })}
           testId={`${testId}-clarify`}
         />
       )}

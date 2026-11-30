@@ -6,6 +6,7 @@ import {
   CalendarDays,
   Check,
   ChevronDown,
+  ChevronRight,
   Copy,
   FileText,
   FileUp,
@@ -30,7 +31,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { polishPlural } from '@/utils/polishPlural';
 import { ChatComposer, type ChatComposerHandle } from './ChatComposer';
 import { ChatMark } from './ChatMark';
-import { ComposerDraftContext } from './ComposerDraftContext';
+import { ComposerDraftContext, ComposerDraftMergeContext } from './ComposerDraftContext';
 import { FloatingMark } from './FloatingMark';
 import { useChatSession } from './ChatSessionContext';
 import { useChatShellControls } from './ChatShellControls';
@@ -72,6 +73,7 @@ import {
   type RevealMarker,
   type ThinkingTopic,
 } from './utils/replyMotion';
+import { parseChatBlocks, type ChatTextSpan } from './utils/formatChatText';
 import { shouldTypeIntoComposer } from './utils/typeToComposer';
 import { describeIssue, type AgendaIssue } from './utils/todayAgenda';
 import type { DispatchFailure } from './utils/resolveReply';
@@ -105,17 +107,78 @@ function useCopy(): [boolean, (text: string) => void] {
 const ACTION_BUTTON =
   'inline-flex h-7 w-7 items-center justify-center rounded-[8px] text-label-tertiary transition-colors hover:bg-fill-quaternary hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-[15px]';
 
-/** A fresh reply reads in word by word; history and restored conversations show at once. */
-function RevealText({ text, animate }: { readonly text: string; readonly animate: boolean }) {
-  if (!animate) return <>{text}</>;
+function InlineSpans({ spans, animate }: { readonly spans: readonly ChatTextSpan[]; readonly animate: boolean }) {
+  if (!animate) {
+    return (
+      <>
+        {spans.map((span, index) =>
+          span.bold ? (
+            <strong key={index} className="font-semibold text-foreground">
+              {span.text}
+            </strong>
+          ) : (
+            <span key={index}>{span.text}</span>
+          )
+        )}
+      </>
+    );
+  }
+  let wordCounter = 0;
   return (
     <>
-      {revealSegments(text).map((segment, index) => (
-        <span key={index} className="chat-word" style={{ animationDelay: `${segment.delayMs}ms` }}>
-          {segment.text}
-        </span>
-      ))}
+      {spans.map((span, spanIdx) => {
+        const segments = revealSegments(span.text);
+        const content = segments.map((segment, segIdx) => {
+          const delay = Math.min(700, wordCounter * 16);
+          wordCounter += 1;
+          return (
+            <span key={`${spanIdx}-${segIdx}`} className="chat-word" style={{ animationDelay: `${delay}ms` }}>
+              {segment.text}
+            </span>
+          );
+        });
+        return span.bold ? (
+          <strong key={spanIdx} className="font-semibold text-foreground">
+            {content}
+          </strong>
+        ) : (
+          <span key={spanIdx}>{content}</span>
+        );
+      })}
     </>
+  );
+}
+
+/**
+ * Odpowiedź asystenta z obsługą akapitów, list punktowanych i **pogrubień** (SPEC-076 pkt 5);
+ * świeża odpowiedź płynnie wchodzi słowami, historia renderuje się od razu.
+ */
+function RevealText({ text, animate }: { readonly text: string; readonly animate: boolean }) {
+  const blocks = parseChatBlocks(text);
+  if (blocks.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-2.5 break-words text-[16px] leading-[26px] text-foreground">
+      {blocks.map((block, blockIdx) =>
+        block.type === 'list' ? (
+          <ul key={blockIdx} className="flex list-disc flex-col gap-1 pl-5">
+            {block.items.map((itemSpans, itemIdx) => (
+              <li key={itemIdx}>
+                <InlineSpans spans={itemSpans} animate={animate} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p key={blockIdx}>
+            {block.lines.map((lineSpans, lineIdx) => (
+              <span key={lineIdx}>
+                {lineIdx > 0 && <br />}
+                <InlineSpans spans={lineSpans} animate={animate} />
+              </span>
+            ))}
+          </p>
+        )
+      )}
+    </div>
   );
 }
 
@@ -142,7 +205,8 @@ const AssistantMessage = memo(function AssistantMessage({
   const [negativeTags, setNegativeTags] = useState<ChatFeedbackReasonTag[]>([]);
   const [negativeComment, setNegativeComment] = useState('');
   const [negativeSaved, setNegativeSaved] = useState(false);
-  const { credits } = useChatSession();
+  const [stepsExpanded, setStepsExpanded] = useState(false);
+  const { credits, sendMessage, markChosen, isBusy } = useChatSession();
   const creditsExhausted = !credits || credits.remaining <= 0;
 
   const handleThumbUp = () => {
@@ -212,13 +276,71 @@ const AssistantMessage = memo(function AssistantMessage({
 
   return (
     <div className="group/message flex min-w-0 flex-1 flex-col gap-3.5">
+      {message.thinkingSummary && message.thinkingSummary.steps.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <button
+            type="button"
+            aria-expanded={stepsExpanded}
+            onClick={() => setStepsExpanded((open) => !open)}
+            data-testid={`common-chat-reply-${message.id}-steps-toggle-btn`}
+            className="inline-flex w-fit items-center gap-1.5 text-[12px] font-medium text-label-tertiary transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {stepsExpanded ? (
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span>
+              Wykonano {message.thinkingSummary.steps.length}{' '}
+              {polishPlural(message.thinkingSummary.steps.length, 'krok', 'kroki', 'kroków')} ·{' '}
+              {message.thinkingSummary.durationSec} s
+            </span>
+          </button>
+          {stepsExpanded && (
+            <ul
+              className="flex flex-col gap-1 border-l border-separator pl-3 text-[12px] text-label-secondary"
+              data-testid={`common-chat-reply-${message.id}-steps-list`}
+            >
+              {message.thinkingSummary.steps.map((step, stepIdx) => (
+                <li key={`${stepIdx}-${step}`} className="flex items-center gap-1.5">
+                  <Check className="h-3 w-3 shrink-0 text-tint" aria-hidden="true" />
+                  <span>{step}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       {message.text && message.notice && (
         <PatientOtherTherapistNotice message={message.text} testId={`common-chat-reply-${message.id}-notice`} />
       )}
-      {message.text && !message.notice && (
-        <p className="whitespace-pre-wrap break-words text-[16px] leading-[26px] text-foreground">
-          <RevealText text={message.text} animate={animate} />
-        </p>
+      {message.text && !message.notice && <RevealText text={message.text} animate={animate} />}
+      {message.actions && message.actions.length > 0 && !message.spec && (
+        <div
+          className="flex flex-wrap gap-2"
+          role="group"
+          aria-label="Kolejne kroki"
+          data-testid={`common-chat-reply-${message.id}-actions`}
+        >
+          {message.actions.map((action, actionIdx) => {
+            const isPicked = message.chosen === action.label;
+            const spent = message.chosen !== undefined;
+            return (
+              <ChoiceChip
+                key={`${actionIdx}-${action.label}`}
+                variant={isPicked ? 'primary' : 'default'}
+                disabled={isBusy || spent}
+                onClick={() => {
+                  markChosen(message.id, action.label);
+                  sendMessage(action.prompt);
+                }}
+                data-testid={`common-chat-reply-${message.id}-action-${actionIdx}-btn`}
+              >
+                {action.label}
+              </ChoiceChip>
+            );
+          })}
+        </div>
       )}
       {message.spec && (
         <div className={cn(animate && message.text && 'animate-chat-rise [animation-delay:180ms]')}>
@@ -411,35 +533,55 @@ function UserMessage({
   );
 }
 
-/** The busy line: the FiziYo mark floats while a status about the asked topic moves on with the wait. */
-function ThinkingLine({ topic }: { readonly topic: ThinkingTopic }) {
+/** The busy line: shows live SSE tool steps when available, or progressive topic statuses while waiting (SPEC-076 pkt 3). */
+function ThinkingLine({
+  topic,
+  liveSteps,
+}: {
+  readonly topic: ThinkingTopic;
+  readonly liveSteps: readonly string[];
+}) {
   const [elapsedMs, setElapsedMs] = useState(0);
   useEffect(() => {
     const startedAt = Date.now();
     const interval = window.setInterval(() => setElapsedMs(Date.now() - startedAt), 400);
     return () => window.clearInterval(interval);
   }, []);
-  const label = thinkingLabel(elapsedMs, topic);
+  const fallbackLabel = thinkingLabel(elapsedMs, topic);
+  const completedSteps = liveSteps.length > 1 ? liveSteps.slice(0, -1) : [];
+  const activeLabel = liveSteps.at(-1) ?? fallbackLabel;
   const elapsed = thinkingElapsed(elapsedMs);
   return (
     <li
-      className="flex animate-chat-rise items-center gap-2.5 text-[15px]"
+      className="flex animate-chat-rise flex-col gap-1.5 text-[15px]"
       data-testid="common-chat-thinking"
       role="status"
     >
-      <FloatingMark />
-      <span key={label} className="text-chat-shimmer animate-chat-rise">
-        {label}
-      </span>
-      {elapsed && (
-        <span
-          aria-hidden="true"
-          className="text-[13px] tabular-nums text-label-secondary"
-          data-testid="common-chat-thinking-elapsed"
+      {completedSteps.map((step, index) => (
+        <div
+          key={`${index}-${step}`}
+          className="flex items-center gap-2.5 pl-1 text-[13px] text-label-tertiary"
+          data-testid={`common-chat-thinking-step-${index}`}
         >
-          {elapsed}
+          <Check className="h-3.5 w-3.5 shrink-0 text-tint" aria-hidden="true" />
+          <span>{step}</span>
+        </div>
+      ))}
+      <div className="flex items-center gap-2.5">
+        <FloatingMark />
+        <span key={activeLabel} className="text-chat-shimmer animate-chat-rise">
+          {activeLabel}
         </span>
-      )}
+        {elapsed && (
+          <span
+            aria-hidden="true"
+            className="text-[13px] tabular-nums text-label-secondary"
+            data-testid="common-chat-thinking-elapsed"
+          >
+            {elapsed}
+          </span>
+        )}
+      </div>
     </li>
   );
 }
@@ -697,6 +839,7 @@ export function ChatView() {
   const {
     messages,
     isBusy,
+    thinkingSteps,
     isReady,
     isLoading,
     sendMessage,
@@ -710,6 +853,10 @@ export function ChatView() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<ChatComposerHandle>(null);
   const draftInComposer = useCallback((text: string) => composerRef.current?.setDraft(text), []);
+  const mergeInComposer = useCallback(
+    (updater: (current: string) => string) => composerRef.current?.mergeDraft(updater),
+    []
+  );
   const dragDepthRef = useRef(0);
   const [isDragging, setIsDragging] = useState(false);
   const [ratingToastConversationId, setRatingToastConversationId] = useState<string | null>(null);
@@ -871,35 +1018,38 @@ export function ChatView() {
               <ChatHome composerRef={composerRef} onSend={handleSendMessage} onAttach={attach} />
             ) : (
               <ComposerDraftContext.Provider value={draftInComposer}>
-                <ol className="flex flex-col gap-7" aria-live="polite" data-testid="common-chat-thread">
-                  {messages.map((message, index) =>
-                    message.role === 'user' ? (
-                      <li key={message.id} className="flex animate-chat-rise justify-end">
-                        <UserMessage message={message} onEdit={(text) => composerRef.current?.setDraft(text)} />
-                      </li>
-                    ) : (
-                      <li key={message.id} className="flex animate-chat-rise">
-                        <AssistantMessage
-                          message={message}
-                          animate={message.createdAt > revealSince}
-                          request={requestBefore(messages, index)}
-                          sessionId={activeConversationId}
-                          turnIndex={index}
-                          onEscalateFeedback={handleEscalateFeedback}
-                        />
-                      </li>
-                    )
-                  )}
-                  {isBusy && (
-                    <ThinkingLine
-                      topic={
-                        lastUser?.role === 'user'
-                          ? thinkingTopic(lastUser.text, Boolean(lastUser.attachmentName))
-                          : 'general'
-                      }
-                    />
-                  )}
-                </ol>
+                <ComposerDraftMergeContext.Provider value={mergeInComposer}>
+                  <ol className="flex flex-col gap-7" aria-live="polite" data-testid="common-chat-thread">
+                    {messages.map((message, index) =>
+                      message.role === 'user' ? (
+                        <li key={message.id} className="flex animate-chat-rise justify-end">
+                          <UserMessage message={message} onEdit={(text) => composerRef.current?.setDraft(text)} />
+                        </li>
+                      ) : (
+                        <li key={message.id} className="flex animate-chat-rise">
+                          <AssistantMessage
+                            message={message}
+                            animate={message.createdAt > revealSince}
+                            request={requestBefore(messages, index)}
+                            sessionId={activeConversationId}
+                            turnIndex={index}
+                            onEscalateFeedback={handleEscalateFeedback}
+                          />
+                        </li>
+                      )
+                    )}
+                    {isBusy && (
+                      <ThinkingLine
+                        topic={
+                          lastUser?.role === 'user'
+                            ? thinkingTopic(lastUser.text, Boolean(lastUser.attachmentName))
+                            : 'general'
+                        }
+                        liveSteps={thinkingSteps}
+                      />
+                    )}
+                  </ol>
+                </ComposerDraftMergeContext.Provider>
               </ComposerDraftContext.Provider>
             )}
           </div>

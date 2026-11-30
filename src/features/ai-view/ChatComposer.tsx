@@ -22,6 +22,8 @@ import { WAVE_BARS } from './utils/micLevels';
 export interface ChatComposerHandle {
   /** Puts text in the field (edit of an earlier question) and focuses it, caret at the end. */
   setDraft: (text: string) => void;
+  /** Updates composer text without stealing focus from an inline card input (SPEC-076). */
+  mergeDraft: (updater: (current: string) => string) => void;
   focus: () => void;
 }
 
@@ -123,6 +125,10 @@ export function ChatComposer({
     setDraft: (text) => {
       setValue(text);
       placeCaretAtEnd();
+    },
+    mergeDraft: (updater) => {
+      setValue((current) => updater(current));
+      requestAnimationFrame(resize);
     },
     focus: () => textareaRef.current?.focus(),
   }));

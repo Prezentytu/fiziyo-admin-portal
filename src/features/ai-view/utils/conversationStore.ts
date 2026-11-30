@@ -3,8 +3,24 @@ import { z } from 'zod';
 import { productHelpSchema } from './productHelp';
 import { isCardComponent, type ChatCardSpec } from './chatCards';
 import type { DispatchFailure } from './resolveReply';
-import { MISSING_CAPABILITY_SCHEMA, type ChatNotice, type MissingCapability } from './viewSpec';
+import {
+  MESSAGE_ACTION_SCHEMA,
+  MISSING_CAPABILITY_SCHEMA,
+  type ChatNotice,
+  type MessageAction,
+  type MissingCapability,
+} from './viewSpec';
 import { PATIENT_OTHER_THERAPIST_NOTICE } from '@/features/patients/utils/patientCareAccess';
+
+export interface ThinkingSummary {
+  steps: string[];
+  durationSec: number;
+}
+
+const thinkingSummarySchema = z.object({
+  steps: z.array(z.string()).min(1),
+  durationSec: z.number().min(0),
+});
 
 export type ChatThreadMessage =
   | { id: string; role: 'user'; text: string; attachmentName?: string; createdAt: number }
@@ -21,6 +37,10 @@ export type ChatThreadMessage =
       notice?: ChatNotice;
       /** SPEC-072: missing FiziYo capability rendered as a 1-click feature-request CTA below the reply. */
       missingCapability?: MissingCapability;
+      /** SPEC-076 (pkt 5): kontekstowe przyciski kolejnego kroku dla odpowiedzi Message. */
+      actions?: MessageAction[];
+      /** SPEC-076 (pkt 3): zwijane podsumowanie kroków pracy nad odpowiedzią. */
+      thinkingSummary?: ThinkingSummary;
       /** Quick reply the therapist picked; the other replies under this message are spent. */
       chosen?: string;
       createdAt: number;
@@ -63,6 +83,8 @@ const messageSchema = z.discriminatedUnion('role', [
     fallbackReason: z.enum(['unavailable', 'insufficient_credits', 'unauthorized']).optional(),
     notice: z.literal(PATIENT_OTHER_THERAPIST_NOTICE).optional().catch(undefined),
     missingCapability: MISSING_CAPABILITY_SCHEMA.optional().catch(undefined),
+    actions: z.array(MESSAGE_ACTION_SCHEMA).optional().catch(undefined),
+    thinkingSummary: thinkingSummarySchema.optional().catch(undefined),
     chosen: z.string().optional(),
     createdAt: z.number(),
   }),

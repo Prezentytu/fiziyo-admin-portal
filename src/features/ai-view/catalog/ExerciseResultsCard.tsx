@@ -255,7 +255,7 @@ function Results({
       {!locked && (
         <ClarifyChips
           hint="Zaznacz odpowiedzi, trafią gotowe do wiadomości, a dobiorę trafniej. Z wybranych ćwiczeń ułożysz zestaw przyciskiem poniżej."
-          questions={exerciseClarifyQuestions(spec.query, request)}
+          questions={exerciseClarifyQuestions(spec.query, request, spec.knownFacts)}
           testId={`${testId}-clarify`}
         />
       )}
