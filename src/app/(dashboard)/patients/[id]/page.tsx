@@ -641,6 +641,7 @@ export default function PatientDetailPage({ params }: PatientDetailPageProps) {
           onSendMessage={therapyActions.handleSendMessage}
           onSendPraise={therapyActions.handleSendPraise}
           recordedByOthers={closeOnes.recordedByOthers}
+          onRefresh={closeOnes.enabled ? closeOnes.refetchRecordedBy : undefined}
           recordedByLabel={
             closeOnes.state.kind === 'active' ? `Zapisane z konta: ${closeOnes.state.owner.displayName}` : undefined
           }

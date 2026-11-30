@@ -67,6 +67,13 @@ export function PatientDialog({
   const [showSuccessAnimation, setShowSuccessAnimation] = useState(false);
   const closeOnesProfilesEnabled = useMeFeature(CLOSE_ONES_PROFILES_FEATURE_FLAG);
   const [onCloseOneAccount, setOnCloseOneAccount] = useState(false);
+  // Switching forms unmounts the current one, so typed data needs a confirmation first.
+  const [pendingCloseOneSwitch, setPendingCloseOneSwitch] = useState<boolean | null>(null);
+  const switchCloseOneMode = useCallback((checked: boolean) => {
+    setOnCloseOneAccount(checked);
+    setFormIsDirty(false);
+    setPendingCloseOneSwitch(null);
+  }, []);
   const isCloseOneMode = closeOnesProfilesEnabled && onCloseOneAccount;
 
   const handleCloseAttempt = useCallback(() => {
@@ -460,8 +467,11 @@ export function PatientDialog({
                       id="patient-close-one-toggle"
                       checked={onCloseOneAccount}
                       onCheckedChange={(checked) => {
-                        setOnCloseOneAccount(checked);
-                        setFormIsDirty(false);
+                        if (formIsDirty) {
+                          setPendingCloseOneSwitch(checked);
+                          return;
+                        }
+                        switchCloseOneMode(checked);
                       }}
                       data-testid="patient-close-one-toggle"
                     />
@@ -500,6 +510,20 @@ export function PatientDialog({
           cancelText="Kontynuuj edycję"
           variant="destructive"
           onConfirm={handleConfirmClose}
+        />
+        <ConfirmDialog
+          open={pendingCloseOneSwitch !== null}
+          onOpenChange={(isOpen) => {
+            if (!isOpen) setPendingCloseOneSwitch(null);
+          }}
+          title="Porzucić wpisane dane?"
+          description="Zmiana rodzaju pacjenta czyści formularz. Wpisanych danych nie da się przywrócić."
+          confirmText="Tak, zmień"
+          cancelText="Kontynuuj edycję"
+          variant="destructive"
+          onConfirm={() => {
+            if (pendingCloseOneSwitch !== null) switchCloseOneMode(pendingCloseOneSwitch);
+          }}
         />
       </Dialog>
 

@@ -45,6 +45,8 @@ interface ActivityReportProps {
   /** SPEC-067: executions saved from the account owner's login, marked in the log. */
   readonly recordedByOthers?: ReadonlySet<string>;
   readonly recordedByLabel?: string;
+  /** Extra refetch run with the manual refresh (e.g. the SPEC-067 "recorded from" query). */
+  readonly onRefresh?: () => Promise<unknown>;
 }
 
 interface PatientAssignmentsQueryItem {
@@ -119,7 +121,7 @@ interface PatientWeeklyAdherenceQueryResponse {
   }>;
 }
 
-const PROGRESS_POLL_MS = 60_000;
+export const PROGRESS_POLL_MS = 60_000;
 const EMPTY_WORKOUT_SESSIONS: NonNullable<PatientWorkoutSessionsQueryResponse['patientWorkoutSessions']> = [];
 
 export function ActivityReport({
@@ -131,6 +133,7 @@ export function ActivityReport({
   onEditPlan,
   onCall,
   recordedByOthers,
+  onRefresh,
   recordedByLabel,
 }: ActivityReportProps) {
   const [lastRefreshedAt, setLastRefreshedAt] = useState<Date>(() => new Date());
@@ -231,6 +234,7 @@ export function ActivityReport({
       refetchActivityReport(),
       refetchSessions(),
       refetchAdherence(),
+      onRefresh?.(),
     ]);
     setLastRefreshedAt(new Date());
   };
