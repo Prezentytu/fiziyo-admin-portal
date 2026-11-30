@@ -100,7 +100,7 @@ describe('filterRows', () => {
     expect(filterRows(rows, DEFAULT_NAME_REVIEW_FILTERS).map((r) => r.exerciseId)).toEqual(['pull', 'chin', 'plain']);
   });
 
-  it('filters done, pillars, family and name changes', () => {
+  it('filters done, pillars, family, name changes and AI proposals', () => {
     const base = { ...DEFAULT_NAME_REVIEW_FILTERS, status: 'all' as const };
     expect(filterRows(rows, { ...base, status: 'done' }).map((r) => r.exerciseId)).toEqual(['bug']);
     expect(filterRows(rows, { ...base, pillarsOnly: true }).map((r) => r.exerciseId)).toEqual(['pull', 'bug']);
@@ -108,6 +108,9 @@ describe('filterRows', () => {
     expect(filterRows(rows, { ...base, family: NO_FAMILY_LABEL }).map((r) => r.exerciseId)).toEqual(['plain']);
     expect(filterRows(rows, { ...base, change: 'changes' }).map((r) => r.exerciseId)).toEqual(['pull', 'chin']);
     expect(filterRows(rows, { ...base, change: 'same' }).map((r) => r.exerciseId)).toEqual(['bug', 'plain']);
+    const withReasonOnly = [...rows, row('reasonOnly', 'Krążenia bioder', { reason: 'Brak danych' })];
+    expect(filterRows(withReasonOnly, { ...base, proposal: 'with' }).map((r) => r.exerciseId)).toEqual(['pull', 'chin', 'bug']);
+    expect(filterRows(withReasonOnly, { ...base, proposal: 'without' }).map((r) => r.exerciseId)).toEqual(['plain', 'reasonOnly']);
   });
 
   it('searches name, proposal and aliases without case or Polish letters', () => {
@@ -257,7 +260,7 @@ describe('nextRowId', () => {
 describe('url state', () => {
   it('round-trips filters, view and cursor and keeps defaults out of the address', () => {
     const state = parseNameReviewUrl(
-      new URLSearchParams('org=o1&status=done&pillars=1&family=Przysiad&change=same&q=goblet&view=families&row=x')
+      new URLSearchParams('org=o1&status=done&pillars=1&family=Przysiad&change=same&ai=without&q=goblet&view=families&row=x')
     );
     expect(state).toEqual({
       organizationId: 'o1',
@@ -265,13 +268,15 @@ describe('url state', () => {
       pillarsOnly: true,
       family: 'Przysiad',
       change: 'same',
+      proposal: 'without',
       query: 'goblet',
       view: 'families',
       rowId: 'x',
     });
     expect(new URLSearchParams(serializeNameReviewUrl(state)).toString()).toBe(
-      'org=o1&status=done&pillars=1&family=Przysiad&change=same&q=goblet&view=families&row=x'
+      'org=o1&status=done&pillars=1&family=Przysiad&change=same&ai=without&q=goblet&view=families&row=x'
     );
+    expect(parseNameReviewUrl(new URLSearchParams('ai=bogus')).proposal).toBe('all');
     expect(serializeNameReviewUrl(parseNameReviewUrl(new URLSearchParams('status=bogus')))).toBe('');
   });
 });
