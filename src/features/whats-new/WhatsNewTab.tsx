@@ -12,6 +12,7 @@ import { EmptyState } from '@/components/shared/EmptyState';
 import { LoadingState } from '@/components/shared/LoadingState';
 import { GET_RELEASE_NOTES_QUERY } from '@/graphql/queries/releaseNotes.queries';
 import type { GetReleaseNotesResponse, ReleaseNote, ReleaseNoteItem } from '@/graphql/types';
+import { ReleaseNoteScreenshot } from './ReleaseNoteScreenshot';
 import { useMarkReleaseNoteSeen, useUnseenReleaseNote } from './useReleaseNotes';
 import {
   formatReleaseNoteDate,
@@ -170,16 +171,7 @@ function ReleaseNoteItemRow({ item, testId }: Readonly<{ item: ReleaseNoteItem; 
       <Badge variant={kind.variant}>{kind.label}</Badge>
       <h4 className="text-[16px] font-semibold leading-[22px] text-foreground">{item.title}</h4>
       <p className="whitespace-pre-line text-[15px] leading-[21px] text-label-secondary">{item.body}</p>
-      {screenshotUrl && (
-        // eslint-disable-next-line @next/next/no-img-element -- Ops may point at any https host, outside next/image remotePatterns
-        <img
-          src={screenshotUrl}
-          alt={item.title}
-          loading="lazy"
-          className="mt-1 w-full max-w-2xl rounded-xl border border-separator"
-          data-testid={`${testId}-screenshot`}
-        />
-      )}
+      {screenshotUrl && <ReleaseNoteScreenshot url={screenshotUrl} alt={item.title} testId={`${testId}-screenshot`} />}
       {href && linkLabel && (
         <Button
           asChild
