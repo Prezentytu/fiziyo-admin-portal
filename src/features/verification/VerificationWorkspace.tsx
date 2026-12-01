@@ -18,6 +18,7 @@ import { PageSheet } from '@/components/shared/page';
 import { useExerciseEditorForm, type ExerciseCoreDraft } from '@/features/exercises/useExerciseEditorForm';
 import { useExerciseImageGeneration } from '@/features/exercises/useExerciseImageGeneration';
 import { toV3 } from '@/features/verification/utils/enrichmentToV3';
+import { cn } from '@/lib/utils';
 import { VerificationExerciseName } from '@/features/verification/VerificationExerciseName';
 
 import { ORG_VERIFICATION_REFETCH_QUERIES } from '@/hooks/useOrganizationVerificationRealtime';
@@ -1102,6 +1103,8 @@ export function VerificationWorkspace({
   const hasAuthorNotes =
     unsentAuthorNotes(reviewLog).length > 0 || Boolean(reviewLogAccessData?.exerciseReviewLogAccess.canSendToAuthor);
   const showNotesPanel = canReviewExercises || isOrganization;
+  /** Docked notes panel takes ~370 px on the right, so material stacks above the stage instead of beside it. */
+  const isNotesPanelDocked = showNotesPanel && isNotesPanelOpen;
   const secondary: FloatingBarAction[] = [];
   const canSendBack = isOrganization ? canRequestChanges : canDecide;
   // Backend odsyła do autora tylko ćwiczenie katalogu w PENDING_REVIEW; tor organizacji pilnuje tego w canRequestChanges.
@@ -1139,7 +1142,7 @@ export function VerificationWorkspace({
   return (
     <PageSheet
       contentClassName="gap-5"
-      className={showNotesPanel && isNotesPanelOpen ? 'lg:pr-[372px] xl:pr-[372px]' : undefined}
+      className={isNotesPanelDocked ? 'lg:pr-[372px] xl:pr-[372px]' : undefined}
       data-testid={rootTestId}
     >
       <div ref={rootRef} className="scroll-mt-6" />
@@ -1252,13 +1255,27 @@ export function VerificationWorkspace({
 
       <VerificationStageNav items={navItems} onSelect={goToStage} />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(260px,360px)_minmax(0,1fr)]">
-        <aside className="lg:sticky lg:top-[104px] lg:self-start" aria-label="Materiał ćwiczenia">
+      <div
+        className={cn(
+          'grid grid-cols-1 gap-6',
+          isNotesPanelDocked
+            ? 'min-[1760px]:grid-cols-[minmax(260px,360px)_minmax(0,1fr)]'
+            : 'lg:grid-cols-[minmax(260px,360px)_minmax(0,1fr)]'
+        )}
+      >
+        <aside
+          className={
+            isNotesPanelDocked
+              ? 'w-full max-w-[480px] min-[1760px]:sticky min-[1760px]:top-[104px] min-[1760px]:self-start'
+              : 'lg:sticky lg:top-[104px] lg:self-start'
+          }
+          aria-label="Materiał ćwiczenia"
+        >
           <MediaGallery
             items={galleryItems}
             title={core.name}
             layout="stage"
-            aspectRatio="portrait"
+            aspectRatio={isNotesPanelDocked ? 'video' : 'portrait'}
             rootTestId="verification-media-panel"
             testIdPrefix="verification-media"
             selectedIndex={galleryIndex}
@@ -1446,6 +1463,7 @@ export function VerificationWorkspace({
         onPrimary={handlePrimary}
         isBusy={isBusy}
         secondary={secondary}
+        isNarrow={isNotesPanelDocked}
       />
 
       <PhotoReplaceDialog
