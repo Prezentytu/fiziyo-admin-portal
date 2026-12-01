@@ -149,6 +149,7 @@ describe('isAddPatientRequest', () => {
     'dodaj mostek',
     'dodaj Jan Kowalski',
     'mam nowego pacjenta z bólem barku, co polecasz?',
+    'Nowa pacjentka - ból lędźwi po lewej stronie od tygodnia, nasila się przy wyproście',
     'jak dodać pacjenta?',
     'pokaż pacjenta Jan Kowalski',
     'zestaw dla nowego pacjenta na kolano',
@@ -263,6 +264,7 @@ describe('addPatientRest', () => {
     'zestaw dla nowego pacjenta na kolano',
     'ułóż zestaw na biodro',
     'jak dodać pacjenta i ułożyć mu zestaw?',
+    'Nowa pacjentka - w piątek doznała uczucia bólu przy figurze przy mostku. Teraz odczuwa ból ok. 5 cm na lewo od kręgosłupa. Jakie ćwiczenia możemy przypisać aby wspomóc pacjentkę',
   ])('finds no second part in „%s”', (text) => {
     expect(addPatientRest(text)).toBeNull();
   });

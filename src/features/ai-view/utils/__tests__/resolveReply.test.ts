@@ -564,4 +564,25 @@ describe('guardCardPatient', () => {
     });
     expect(reply.missingCapability?.code).toBe('patient-messaging-sms');
   });
+
+  it('forwards unnamed new-patient clinical description to AI instead of intercepting with empty AddPatient form (Wave A L04)', async () => {
+    const prompt =
+      'Nowa pacjentka - w piątek doznała uczucia bólu przy figurze przy mostku. Teraz odczuwa ból ok. 5 cm na lewo od kręgosłupa. Jakie ćwiczenia możemy przypisać aby wspomóc pacjentkę';
+    const dispatchSpy = vi.fn<Dispatcher>(async () => ({
+      sessionId: 's-new-unnamed',
+      text: 'Proponuję bezpieczny zestaw w zgięciu. Wybierz lub dodaj pacjentkę poniżej.',
+      spec: { component: 'SetDraft', exerciseIds: ['e1'] },
+      creditsUsed: 1,
+    }));
+
+    const reply = await resolveReply(prompt, {
+      useAi: true,
+      context,
+      dispatch: dispatchSpy,
+    });
+
+    expect(dispatchSpy).toHaveBeenCalledTimes(1);
+    expect(reply.source).toBe('ai');
+    expect(reply.spec).toEqual({ component: 'SetDraft', exerciseIds: ['e1'] });
+  });
 });

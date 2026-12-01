@@ -57,7 +57,7 @@ const PATIENT_SPECIFIC =
 
 // SPEC-073 / S01 + SPEC-075 (H-W1): cała wiadomość to pytanie o możliwości (również łączone z „i od czego zacząć”), bez treści merytorycznej.
 const CAPABILITIES_QUESTION =
-  /^(?:(?:czesc|hej|witaj|witam|dzien\s+dobry)[\s,.!—–-]+)?(?:(?:dopiero\s+)?zaczynam(?:\s+z\s+(?:fiziyo|asystentem|fizjoasystentem))?[\s,.!—–-]+)?(?:co\s+(?:dokladnie\s+)?(?:potrafisz|umiesz|mozesz)(?:\s+mi)?(?:\s+tu)?(?:\s+pomoc)?(?:\s+zrobic)?|w\s+czym\s+(?:mi\s+)?(?:mozesz\s+)?(?:mi\s+)?pomoc|od\s+czego\s+(?:mam\s+)?zaczac|jak\s+(?:uzywac|korzystac\s+z|dziala)\s+(?:asystent\w*|fizjoasystent\w*|czat\w*))(?:\s+(?:w|z)\s+(?:fiziyo|portalu|portalem|czacie|czatem|asystentem|fizjoasystentem))?(?:\s*(?:,|i|oraz)\s+(?:od\s+czego\s+(?:mam\s+)?zaczac|w\s+czym\s+(?:mi\s+)?(?:mozesz\s+)?pomoc|jak\s+zaczac|co\s+(?:dokladnie\s+)?(?:potrafisz|umiesz)))?$/;
+  /^(?:(?:czesc|hej|witaj|witam|dzien\s+dobry)[\s,.!—–-]+)?(?:(?:dopiero\s+)?zaczynam(?:\s+z\s+(?:fiziyo|asystentem|fizjoasystentem))?[\s,.!—–-]+)?(?:co\s+(?:dokladnie\s+)?(?:potrafisz|umiesz|mozesz)(?:\s+mi)?(?:\s+tu)?(?:\s+pomoc)?(?:\s+zrobic)?|w\s+czym\s+(?:mi\s+)?(?:mozesz\s+)?(?:mi\s+)?pomoc|od\s+czego\s+(?:mam\s+)?zaczac|jak\s+(?:uzywac|korzystac\s+z|dziala)\s+(?:asystent\w*|fizjoasystent\w*|czat\w*))(?:\s+(?:(?:w|z)\s+(?:fiziyo|portalu|portalem|czacie|czatem|asystentem|fizjoasystentem)|jako\s+(?:asystent\w*|fizjoasystent\w*)(?:\s+fiziyo)?))?(?:\s*(?:,|i|oraz)\s+(?:od\s+czego\s+(?:mam\s+)?zaczac|w\s+czym\s+(?:mi\s+)?(?:mozesz\s+)?pomoc|jak\s+zaczac|co\s+(?:dokladnie\s+)?(?:potrafisz|umiesz)))?$/;
 
 function continuedTopic(text: string, previous?: ProductHelpTopic): ProductHelpTopic | undefined {
   if (previous === 'mobile-news') {
@@ -155,7 +155,10 @@ function helpTopic(text: string): ProductHelpTopic | undefined {
         /\b(?:punkt\w*\s+zdrowia|odznak\w*|grywalizacj|przypomnieni|czat\s+z\s+pacjent|nagryw\w*\s+film|player)\b/.test(
           text
         ))) &&
-    !CREATE_SET_OR_PATIENT.test(text)
+    !CREATE_SET_OR_PATIENT.test(text) &&
+    !/\b(?:co\s+(?:dokladnie\s+)?(?:potrafisz|umiesz|mozesz)|jako\s+(?:asystent|fizjoasystent)|asystent\w*|fizjoasystent\w*)\b/.test(
+      text
+    )
   )
     return 'mobile-app-features';
 

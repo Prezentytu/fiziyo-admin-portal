@@ -237,7 +237,15 @@ function capitalizeName(word: string): string {
 export function isAddPatientRequest(text: string): boolean {
   const withoutContact = text.replace(CONTACT, ' ');
   if (PLAN_TALK.test(withoutContact)) return false;
-  if (namesAddingPatient(text)) return true;
+  if (namesAddingPatient(text)) {
+    const normalized = normalizeSearchText(withoutContact).replace(/\s+/g, ' ').trim();
+    if (!ADDS_PATIENT.test(normalized)) {
+      const details = parseNewPatientDetails(text);
+      const wordCount = normalized.split(' ').filter(Boolean).length;
+      if (!details.name && !details.phone && !details.email && wordCount > 3) return false;
+    }
+    return true;
+  }
   const normalized = normalizeSearchText(withoutContact).replace(/\s+/g, ' ').trim();
   const hasContact = EMAIL.test(text) || PHONE.test(text);
   return hasContact && !/pacjent/.test(normalized) && STARTS_WITH_ADD.test(`${normalized} `);
@@ -260,6 +268,9 @@ const REST_LEAD = /^(?:[\s,;:.\-–]+|(?:i|oraz|a|potem|następnie|nastepnie|od 
  */
 export function addPatientRest(text: string): string | null {
   if (!namesAddingPatient(text)) return null;
+  const normalized = normalizeSearchText(text.replace(CONTACT, ' ')).replace(/\s+/g, ' ').trim();
+  const details = parseNewPatientDetails(text);
+  if (!ADDS_PATIENT.test(normalized) && !details.name && !details.phone && !details.email) return null;
   const keyword = /pacjent\p{L}*/iu.exec(text);
   if (!keyword) return null;
   let start = keyword.index + keyword[0].length;

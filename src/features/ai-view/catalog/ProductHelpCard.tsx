@@ -36,6 +36,8 @@ interface GuideLink {
 interface Guide {
   title: string;
   text: string;
+  bullets?: readonly string[];
+  footerNote?: string;
   link?: GuideLink;
   secondaryLink?: GuideLink;
   copyUrl?: { url: string; label: string };
@@ -149,7 +151,16 @@ const guides = {
   },
   'mobile-app-features': {
     title: 'Możliwości aplikacji mobilnej FiziYo',
-    text: 'Aplikacja pacjenta oferuje: 1) interaktywny player ćwiczeń (fazy ruchu z odliczaniem, wskazówki, grafiki/filmy i dźwięki), 2) zapisywanie wykonania, poziomu bólu, trudności i komentarza dla fizjoterapeuty, 3) przypomnienia o treningu, 4) motywację: punkty zdrowia, poziomy i odznaki, 5) historię ćwiczeń oraz osobny tryb fizjoterapeuty. Aplikacja nie ma obecnie bezpośredniego czatu pacjent–terapeuta ani dodawania własnych filmów przez pacjenta.',
+    text: 'Aplikacja pacjenta (oraz podgląd z portalu) obejmuje najważniejsze funkcje wspierające regularne ćwiczenia:',
+    bullets: [
+      'interaktywny player ćwiczeń — fazy ruchu z odliczaniem, wskazówki, grafiki/filmy i dźwięki',
+      'raportowanie wykonania, poziomu bólu, trudności i komentarza dla fizjoterapeuty',
+      'przypomnienia o treningu oraz motywacja (punkty zdrowia, poziomy, odznaki)',
+      'historia ćwiczeń, profile bliskich (gdy aktywne w gabinecie) oraz osobny tryb fizjoterapeuty',
+      'podgląd ekranu aplikacji bezpośrednio w portalu („Podgląd na telefonie” / „Jak u pacjenta”)',
+    ],
+    footerNote:
+      'Aplikacja nie ma obecnie bezpośredniego czatu pacjent–terapeuta ani dodawania własnych filmów przez pacjenta.',
     link: patientGuide,
     secondaryLink: sprawniejszyLink,
   },
@@ -218,6 +229,14 @@ function GuideCard({ guide, spec, testId, messageId, chosen }: HelpProps & { gui
   return (
     <ChatCard title={guide.title} testId={testId}>
       <p>{guide.text}</p>
+      {guide.bullets && (
+        <ul className="list-disc space-y-1 pl-5">
+          {guide.bullets.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      )}
+      {guide.footerNote && <p className="text-[13px] text-label-secondary">{guide.footerNote}</p>}
       {(guide.link || guide.secondaryLink || guide.copyUrl) && (
         <div className="flex flex-wrap gap-2">
           {guide.link && <LinkButton link={guide.link} testId={`${testId}-link`} />}
