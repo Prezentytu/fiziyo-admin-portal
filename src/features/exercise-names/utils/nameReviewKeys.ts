@@ -7,7 +7,8 @@ export type NameReviewKeyAction =
   | 'variant'
   | 'keepName'
   | 'undo'
-  | 'toggleSelect';
+  | 'toggleSelect'
+  | 'regenerate';
 
 /**
  * Where the key went: a button or switch owns Enter (its own click), an open list, picker or dialog owns every key
@@ -49,6 +50,7 @@ const KEYS: Readonly<Record<string, NameReviewKeyAction>> = {
   n: 'keepName',
   u: 'undo',
   x: 'toggleSelect',
+  g: 'regenerate',
 };
 
 /** Inside a text field only Enter is a shortcut, so typing never triggers an action. */
@@ -75,5 +77,6 @@ export const NAME_REVIEW_KEY_HINTS: ReadonlyArray<{ keys: string; label: string 
   { keys: 'n', label: 'zostaw nazwę' },
   { keys: 'u', label: 'cofnij' },
   { keys: 'x', label: 'zaznacz' },
+  { keys: 'g', label: 'przegeneruj' },
   { keys: 'Esc', label: 'wyjdź z pola' },
 ];

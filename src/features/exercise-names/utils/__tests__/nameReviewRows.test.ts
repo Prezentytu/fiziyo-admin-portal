@@ -15,6 +15,7 @@ import {
   nameReviewItems,
   NO_FAMILY_LABEL,
   nextRowId,
+  nextWithoutProposal,
   orderedRows,
   orderDecisions,
   parseNameReviewUrl,
@@ -100,7 +101,7 @@ describe('filterRows', () => {
     expect(filterRows(rows, DEFAULT_NAME_REVIEW_FILTERS).map((r) => r.exerciseId)).toEqual(['pull', 'chin', 'plain']);
   });
 
-  it('filters done, pillars, family and name changes', () => {
+  it('filters done, pillars, family, name changes and AI proposals', () => {
     const base = { ...DEFAULT_NAME_REVIEW_FILTERS, status: 'all' as const };
     expect(filterRows(rows, { ...base, status: 'done' }).map((r) => r.exerciseId)).toEqual(['bug']);
     expect(filterRows(rows, { ...base, pillarsOnly: true }).map((r) => r.exerciseId)).toEqual(['pull', 'bug']);
@@ -108,6 +109,9 @@ describe('filterRows', () => {
     expect(filterRows(rows, { ...base, family: NO_FAMILY_LABEL }).map((r) => r.exerciseId)).toEqual(['plain']);
     expect(filterRows(rows, { ...base, change: 'changes' }).map((r) => r.exerciseId)).toEqual(['pull', 'chin']);
     expect(filterRows(rows, { ...base, change: 'same' }).map((r) => r.exerciseId)).toEqual(['bug', 'plain']);
+    const withReasonOnly = [...rows, row('reasonOnly', 'Krążenia bioder', { reason: 'Brak danych' })];
+    expect(filterRows(withReasonOnly, { ...base, proposal: 'with' }).map((r) => r.exerciseId)).toEqual(['pull', 'chin', 'bug']);
+    expect(filterRows(withReasonOnly, { ...base, proposal: 'without' }).map((r) => r.exerciseId)).toEqual(['plain', 'reasonOnly']);
   });
 
   it('searches name, proposal and aliases without case or Polish letters', () => {
@@ -115,6 +119,17 @@ describe('filterRows', () => {
     expect(filterRows(rows, { ...base, query: 'PODCIAGANIE wasko' }).map((r) => r.exerciseId)).toEqual(['chin']);
     expect(filterRows(rows, { ...base, query: 'lezenie' }).map((r) => r.exerciseId)).toEqual(['bug']);
     expect(filterRows(rows, { ...base, query: 'drążku' }).map((r) => r.exerciseId)).toEqual(['pull']);
+  });
+});
+
+describe('nextWithoutProposal', () => {
+  it('takes rows to review without a proposal in list order, up to the count', () => {
+    const second = row('second', 'Krążenia bioder', { reason: 'Brak danych' });
+    const third = row('third', 'Krążenia barków', null);
+    const list = [pull, plain, bug, second, chin, third];
+    expect(nextWithoutProposal(list, 2)).toEqual(['plain', 'second']);
+    expect(nextWithoutProposal(list, 50)).toEqual(['plain', 'second', 'third']);
+    expect(nextWithoutProposal([pull, bug], 20)).toEqual([]);
   });
 });
 
@@ -257,7 +272,7 @@ describe('nextRowId', () => {
 describe('url state', () => {
   it('round-trips filters, view and cursor and keeps defaults out of the address', () => {
     const state = parseNameReviewUrl(
-      new URLSearchParams('org=o1&status=done&pillars=1&family=Przysiad&change=same&q=goblet&view=families&row=x')
+      new URLSearchParams('org=o1&status=done&pillars=1&family=Przysiad&change=same&ai=without&q=goblet&view=families&row=x')
     );
     expect(state).toEqual({
       organizationId: 'o1',
@@ -265,13 +280,15 @@ describe('url state', () => {
       pillarsOnly: true,
       family: 'Przysiad',
       change: 'same',
+      proposal: 'without',
       query: 'goblet',
       view: 'families',
       rowId: 'x',
     });
     expect(new URLSearchParams(serializeNameReviewUrl(state)).toString()).toBe(
-      'org=o1&status=done&pillars=1&family=Przysiad&change=same&q=goblet&view=families&row=x'
+      'org=o1&status=done&pillars=1&family=Przysiad&change=same&ai=without&q=goblet&view=families&row=x'
     );
+    expect(parseNameReviewUrl(new URLSearchParams('ai=bogus')).proposal).toBe('all');
     expect(serializeNameReviewUrl(parseNameReviewUrl(new URLSearchParams('status=bogus')))).toBe('');
   });
 });
@@ -282,6 +299,8 @@ describe('nameReviewKeyAction', () => {
     expect(nameReviewKeyAction({ key: 'ArrowUp', inTextField: false })).toBe('previous');
     expect(nameReviewKeyAction({ key: 'n', inTextField: false })).toBe('keepName');
     expect(nameReviewKeyAction({ key: 'n', inTextField: true })).toBeNull();
+    expect(nameReviewKeyAction({ key: 'g', inTextField: false })).toBe('regenerate');
+    expect(nameReviewKeyAction({ key: 'g', inTextField: true })).toBeNull();
     expect(nameReviewKeyAction({ key: 'Enter', inTextField: true })).toBe('done');
     expect(nameReviewKeyAction({ key: 'f', metaKey: true, inTextField: false })).toBeNull();
   });

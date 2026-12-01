@@ -3,7 +3,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useMutation, useQuery } from '@apollo/client/react';
-import { AlertTriangle, ChevronDown, History, ListTree, Rows3, Search, ShieldCheck, Sparkles } from 'lucide-react';
+import {
+  AlertTriangle,
+  ChevronDown,
+  History,
+  ListTree,
+  RefreshCw,
+  Rows3,
+  Search,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Badge } from '@/components/ui/badge';
@@ -12,6 +22,15 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -53,6 +72,8 @@ import {
 import {
   chunkDecisions,
   countRows,
+  MAX_GENERATION_IDS,
+  nextWithoutProposal,
   effectivePillarId,
   familyOptions,
   filterRows,
@@ -74,6 +95,8 @@ import {
 
 const DEFAULT_ORGANIZATION_NAME = 'Ćwiczenia na PROD';
 const ALL_FAMILIES = '__all__';
+
+const NEXT_COUNTS = [20, 50, 100] as const;
 
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
@@ -101,6 +124,7 @@ export function NameReviewPage() {
   const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
   const [previewRow, setPreviewRow] = useState<ExerciseNameReviewRow | null>(null);
   const [logOpen, setLogOpen] = useState(false);
+  const [confirmAll, setConfirmAll] = useState<'missing' | 'todo' | null>(null);
   const nameInputs = useRef(new Map<string, HTMLTextAreaElement>());
   const list = useRef<NameReviewListHandle>(null);
 
@@ -302,10 +326,18 @@ export function NameReviewPage() {
     }
   };
 
-  const startGeneration = async (regenerateTodo: boolean) => {
-    if (!organizationId) return;
+  /** With ids only those rows (selected, „next N”, one row), proposal made anew; without ids the whole organization. */
+  const startGeneration = async ({
+    regenerateTodo = false,
+    exerciseIds,
+  }: {
+    regenerateTodo?: boolean;
+    exerciseIds?: string[];
+  }) => {
+    if (!organizationId || jobRunning || generating) return;
+    if (exerciseIds && exerciseIds.length === 0) return;
     try {
-      await generate({ variables: { organizationId, regenerateTodo } });
+      await generate({ variables: { organizationId, regenerateTodo, exerciseIds: exerciseIds ?? null } });
       lastJobState.current = 'RUNNING';
       await refetchJob();
     } catch (error) {
@@ -390,6 +422,9 @@ export function NameReviewPage() {
       case 'toggleSelect':
         if (activeId) toggleSelected(activeId);
         break;
+      case 'regenerate':
+        if (active && !isDone(active)) void startGeneration({ exerciseIds: [active.exerciseId] });
+        break;
     }
   };
 
@@ -408,6 +443,7 @@ export function NameReviewPage() {
     });
 
   const selectedRows = ordered.filter((row) => selected.has(row.exerciseId) && !isDone(row));
+  const selectedIds = selectedRows.slice(0, MAX_GENERATION_IDS).map((row) => row.exerciseId);
   const selectableRows = ordered.filter((row) => !isDone(row));
   const allVisibleSelected = selectableRows.length > 0 && selectableRows.every((row) => selected.has(row.exerciseId));
 
@@ -435,6 +471,7 @@ export function NameReviewPage() {
       expanded={row.exerciseId === expandedId}
       selected={selected.has(row.exerciseId)}
       saving={savingIds.has(row.exerciseId)}
+      generating={jobRunning || generating}
       isVariant={isVariant}
       pillarCandidates={pillars}
       drafts={allDrafts}
@@ -447,6 +484,7 @@ export function NameReviewPage() {
       onDone={() => void saveDecisions([row], false)}
       onKeepName={() => void saveDecisions([row], true)}
       onUndo={() => void undoDecision(row.exerciseId)}
+      onRegenerate={() => void startGeneration({ exerciseIds: [row.exerciseId] })}
       onPreview={() => setPreviewRow(row)}
       onEscapeField={() => nameInputs.current.get(row.exerciseId)?.blur()}
     />
@@ -489,30 +527,65 @@ export function NameReviewPage() {
                   ))}
                 </SelectContent>
               </Select>
-              <Button
-                type="button"
-                variant="tinted"
-                size="sm"
-                disabled={!organizationId || jobRunning || generating || withoutProposal === 0}
-                onClick={() => void startGeneration(false)}
-                data-testid="name-review-generate"
-              >
-                <Sparkles aria-hidden />
-                {jobRunning
-                  ? `Generuję… ${job?.proposed ?? 0}/${job?.total || withoutProposal}`
-                  : `Wygeneruj propozycje (${withoutProposal})`}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={!organizationId || jobRunning || generating || counts.todo === 0}
-                onClick={() => void startGeneration(true)}
-                title="Nowe propozycje dla wszystkich wierszy „Do przejrzenia”. Zrobione zostają."
-                data-testid="name-review-regenerate"
-              >
-                Odśwież propozycje do przejrzenia
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="tinted"
+                    size="sm"
+                    disabled={!organizationId || jobRunning || generating}
+                    data-testid="name-review-generate"
+                  >
+                    <Sparkles aria-hidden />
+                    {jobRunning ? `Generuję… ${job?.proposed ?? 0}/${job?.total || '…'}` : 'Wygeneruj propozycje'}
+                    <ChevronDown aria-hidden />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-72">
+                  <DropdownMenuItem
+                    disabled={selectedRows.length === 0}
+                    onSelect={() => void startGeneration({ exerciseIds: selectedIds })}
+                    data-testid="name-review-generate-selected"
+                  >
+                    {selectedIds.length < selectedRows.length
+                      ? `Dla pierwszych ${selectedIds.length} zaznaczonych`
+                      : `Dla zaznaczonych (${selectedIds.length})`}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                    Następne bez propozycji, w kolejności listy
+                  </DropdownMenuLabel>
+                  {NEXT_COUNTS.map((count) => {
+                    const ids = nextWithoutProposal(ordered, count);
+                    return (
+                      <DropdownMenuItem
+                        key={count}
+                        disabled={ids.length === 0}
+                        onSelect={() => void startGeneration({ exerciseIds: ids })}
+                        data-testid={`name-review-generate-next-${count}`}
+                      >
+                        Następne {count}
+                        {ids.length > 0 && ids.length < count ? ` (jest ${ids.length})` : ''}
+                      </DropdownMenuItem>
+                    );
+                  })}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    disabled={withoutProposal === 0}
+                    onSelect={() => setConfirmAll('missing')}
+                    data-testid="name-review-generate-all"
+                  >
+                    Wszystkie bez propozycji ({withoutProposal})…
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={counts.todo === 0}
+                    onSelect={() => setConfirmAll('todo')}
+                    data-testid="name-review-regenerate"
+                  >
+                    Od nowa wszystkie do przejrzenia ({counts.todo})…
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
             <div className="flex min-w-60 flex-1 flex-col gap-1.5">
               <p className="text-sm text-foreground" data-testid="name-review-counter">
@@ -598,6 +671,20 @@ export function NameReviewPage() {
               <SelectItem value="same">Bez zmiany</SelectItem>
             </SelectContent>
           </Select>
+          <Select
+            data-testid="name-review-proposal-select"
+            value={urlState.proposal}
+            onValueChange={(value) => patchUrl({ proposal: value as NameReviewUrlState['proposal'], rowId: null })}
+          >
+            <SelectTrigger className="h-8 w-48" data-testid="name-review-filter-proposal">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Każda propozycja</SelectItem>
+              <SelectItem value="with">Z propozycją AI</SelectItem>
+              <SelectItem value="without">Bez propozycji AI</SelectItem>
+            </SelectContent>
+          </Select>
           <div className="relative min-w-56 flex-1">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -663,6 +750,20 @@ export function NameReviewPage() {
                 data-testid="name-review-bulk-clear"
               >
                 Odznacz
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={jobRunning || generating}
+                onClick={() => void startGeneration({ exerciseIds: selectedIds })}
+                title={selectedIds.length < selectedRows.length ? `Najwyżej ${MAX_GENERATION_IDS} naraz` : undefined}
+                data-testid="name-review-bulk-regenerate"
+              >
+                <RefreshCw aria-hidden />
+                {selectedIds.length < selectedRows.length
+                  ? `Przegeneruj pierwsze ${selectedIds.length}`
+                  : `Przegeneruj zaznaczone (${selectedIds.length})`}
               </Button>
               <Button
                 type="button"
@@ -769,6 +870,27 @@ export function NameReviewPage() {
           ))}
         </ul>
       </footer>
+
+      <ConfirmDialog
+        open={confirmAll !== null}
+        onOpenChange={(open) => !open && setConfirmAll(null)}
+        title={
+          confirmAll === 'todo'
+            ? 'Wygenerować od nowa wszystkie do przejrzenia?'
+            : 'Wygenerować dla wszystkich bez propozycji?'
+        }
+        description={
+          confirmAll === 'todo'
+            ? `Nowe propozycje dla ${counts.todo} ćwiczeń „Do przejrzenia”; obecne propozycje zostaną zastąpione. Zrobione zostają. To długie generowanie.`
+            : `Propozycje dla ${withoutProposal} ćwiczeń bez propozycji. To długie generowanie; mniejsze partie zrobisz z „Następne N” albo dla zaznaczonych.`
+        }
+        confirmText="Generuj"
+        onConfirm={() => {
+          const regenerateTodo = confirmAll === 'todo';
+          setConfirmAll(null);
+          void startGeneration({ regenerateTodo });
+        }}
+      />
 
       <Dialog open={previewRow !== null} onOpenChange={(open) => !open && setPreviewRow(null)}>
         <DialogContent className="max-w-2xl">

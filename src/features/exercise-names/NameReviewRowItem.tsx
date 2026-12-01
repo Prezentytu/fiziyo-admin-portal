@@ -1,7 +1,7 @@
 'use client';
 
 import { forwardRef, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
-import { Check, Film, ImageOff, RotateCcw } from 'lucide-react';
+import { Check, Film, ImageOff, RefreshCw, RotateCcw } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -45,6 +45,8 @@ interface NameReviewRowItemProps {
   expanded: boolean;
   selected: boolean;
   saving: boolean;
+  /** A generation job runs for this organization: no second one until it ends. */
+  generating: boolean;
   isVariant: boolean;
   /** Every pillar of the organization; the picker leaves out this row. */
   pillarCandidates: ReadonlyArray<ExerciseNameReviewRow>;
@@ -58,6 +60,7 @@ interface NameReviewRowItemProps {
   onDone: () => void;
   onKeepName: () => void;
   onUndo: () => void;
+  onRegenerate: () => void;
   onPreview: () => void;
   onEscapeField: () => void;
 }
@@ -71,6 +74,7 @@ export const NameReviewRowItem = forwardRef<HTMLTextAreaElement, NameReviewRowIt
     expanded,
     selected,
     saving,
+    generating,
     isVariant,
     pillarCandidates,
     drafts,
@@ -83,6 +87,7 @@ export const NameReviewRowItem = forwardRef<HTMLTextAreaElement, NameReviewRowIt
     onDone,
     onKeepName,
     onUndo,
+    onRegenerate,
     onPreview,
     onEscapeField,
   },
@@ -205,13 +210,30 @@ export const NameReviewRowItem = forwardRef<HTMLTextAreaElement, NameReviewRowIt
               }
             }}
           />
-          <p
-            className={cn('min-w-0 text-xs text-muted-foreground', !expanded && 'line-clamp-1')}
-            title={row.proposal?.reason ?? undefined}
-            data-testid={`name-review-reason-${row.exerciseId}`}
-          >
-            {row.proposal?.reason ?? (row.proposal?.proposedName ? '' : 'Bez propozycji AI')}
-          </p>
+          <div className="flex min-w-0 items-start gap-1">
+            <p
+              className={cn('min-w-0 flex-1 text-xs text-muted-foreground', !expanded && 'line-clamp-1')}
+              title={row.proposal?.reason ?? undefined}
+              data-testid={`name-review-reason-${row.exerciseId}`}
+            >
+              {row.proposal?.reason ?? (row.proposal?.proposedName ? '' : 'Bez propozycji AI')}
+            </p>
+            {!done && (
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="size-6 shrink-0 [&_svg]:size-3.5"
+                disabled={saving || generating}
+                onClick={onRegenerate}
+                title={row.proposal?.proposedName ? 'Przegeneruj propozycję (g)' : 'Wygeneruj propozycję (g)'}
+                aria-label={row.proposal?.proposedName ? 'Przegeneruj propozycję' : 'Wygeneruj propozycję'}
+                data-testid={`name-review-regenerate-${row.exerciseId}`}
+              >
+                <RefreshCw aria-hidden />
+              </Button>
+            )}
+          </div>
         </div>
         {/* Card: one wrapping line of controls. Table: `contents` hands each child its own column. */}
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 [grid-area:controls] @min-[60rem]:contents">

@@ -9,6 +9,7 @@ export interface NameReviewDraft {
 
 export type NameReviewStatusFilter = 'todo' | 'done' | 'all';
 export type NameReviewChangeFilter = 'all' | 'changes' | 'same';
+export type NameReviewProposalFilter = 'all' | 'with' | 'without';
 export type NameReviewView = 'list' | 'families';
 
 export interface NameReviewFilters {
@@ -16,6 +17,7 @@ export interface NameReviewFilters {
   pillarsOnly: boolean;
   family: string | null;
   change: NameReviewChangeFilter;
+  proposal: NameReviewProposalFilter;
   query: string;
 }
 
@@ -31,6 +33,7 @@ export const DEFAULT_NAME_REVIEW_FILTERS: NameReviewFilters = {
   pillarsOnly: false,
   family: null,
   change: 'all',
+  proposal: 'all',
   query: '',
 };
 
@@ -63,6 +66,22 @@ export function nameChanges(row: ExerciseNameReviewRow): boolean {
   }
   const proposed = row.proposal?.proposedName;
   return Boolean(proposed) && normalizeName(proposed ?? '') !== row.name;
+}
+
+/** The AI job wrote a name for this row (the reason alone does not count). */
+export function hasProposal(row: ExerciseNameReviewRow): boolean {
+  return Boolean(row.proposal?.proposedName);
+}
+
+/** Most exercises one generation call takes (backend limit). */
+export const MAX_GENERATION_IDS = 500;
+
+/** The first `count` rows, in list order, still to review and without an AI proposal: „Następne N”. */
+export function nextWithoutProposal(rows: ReadonlyArray<ExerciseNameReviewRow>, count: number): string[] {
+  return rows
+    .filter((row) => !isDone(row) && !hasProposal(row))
+    .slice(0, Math.min(count, MAX_GENERATION_IDS))
+    .map((row) => row.exerciseId);
 }
 
 export function effectiveIsPillar(row: ExerciseNameReviewRow, draft?: NameReviewDraft): boolean {
@@ -104,6 +123,8 @@ export function filterRows(
     if (filters.family !== null && (row.proposal?.family ?? NO_FAMILY_LABEL) !== filters.family) return false;
     if (filters.change === 'changes' && !nameChanges(row)) return false;
     if (filters.change === 'same' && nameChanges(row)) return false;
+    if (filters.proposal === 'with' && !hasProposal(row)) return false;
+    if (filters.proposal === 'without' && hasProposal(row)) return false;
     return matchesQuery(row, filters.query, drafts[row.exerciseId]);
   });
 }
@@ -121,7 +142,7 @@ export function countRows(rows: ReadonlyArray<ExerciseNameReviewRow>): NameRevie
     total: rows.length,
     done,
     todo: rows.length - done,
-    withoutProposal: rows.filter((row) => !isDone(row) && !row.proposal?.proposedName).length,
+    withoutProposal: rows.filter((row) => !isDone(row) && !hasProposal(row)).length,
   };
 }
 
@@ -262,16 +283,21 @@ export function nextRowId(
 
 const STATUS_VALUES: ReadonlyArray<NameReviewStatusFilter> = ['todo', 'done', 'all'];
 const CHANGE_VALUES: ReadonlyArray<NameReviewChangeFilter> = ['all', 'changes', 'same'];
+const PROPOSAL_VALUES: ReadonlyArray<NameReviewProposalFilter> = ['all', 'with', 'without'];
 
 export function parseNameReviewUrl(params: URLSearchParams): NameReviewUrlState {
   const status = params.get('status');
   const change = params.get('change');
+  const proposal = params.get('ai');
   return {
     organizationId: params.get('org') || null,
     status: STATUS_VALUES.includes(status as NameReviewStatusFilter) ? (status as NameReviewStatusFilter) : 'todo',
     pillarsOnly: params.get('pillars') === '1',
     family: params.get('family') || null,
     change: CHANGE_VALUES.includes(change as NameReviewChangeFilter) ? (change as NameReviewChangeFilter) : 'all',
+    proposal: PROPOSAL_VALUES.includes(proposal as NameReviewProposalFilter)
+      ? (proposal as NameReviewProposalFilter)
+      : 'all',
     query: params.get('q') ?? '',
     view: params.get('view') === 'families' ? 'families' : 'list',
     rowId: params.get('row') || null,
@@ -285,6 +311,7 @@ export function serializeNameReviewUrl(state: NameReviewUrlState): string {
   if (state.pillarsOnly) params.set('pillars', '1');
   if (state.family) params.set('family', state.family);
   if (state.change !== 'all') params.set('change', state.change);
+  if (state.proposal !== 'all') params.set('ai', state.proposal);
   if (state.query.trim()) params.set('q', state.query.trim());
   if (state.view !== 'list') params.set('view', state.view);
   if (state.rowId) params.set('row', state.rowId);

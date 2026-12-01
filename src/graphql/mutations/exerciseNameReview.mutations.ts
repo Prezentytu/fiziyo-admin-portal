@@ -32,8 +32,12 @@ export const SAVE_EXERCISE_NAME_VOCABULARY_MUTATION = gql`
 `;
 
 export const GENERATE_EXERCISE_NAME_PROPOSALS_MUTATION = gql`
-  mutation GenerateExerciseNameProposals($organizationId: String!, $regenerateTodo: Boolean!) {
-    generateExerciseNameProposals(organizationId: $organizationId, regenerateTodo: $regenerateTodo) {
+  mutation GenerateExerciseNameProposals($organizationId: String!, $regenerateTodo: Boolean!, $exerciseIds: [String!]) {
+    generateExerciseNameProposals(
+      organizationId: $organizationId
+      regenerateTodo: $regenerateTodo
+      exerciseIds: $exerciseIds
+    ) {
       organizationId
       state
       proposed
