@@ -601,7 +601,7 @@ export default function ExercisesPage() {
         open={!!deletingExercise}
         onOpenChange={(open) => !open && setDeletingExercise(null)}
         title="Usuń ćwiczenie"
-        description={`Ćwiczenie „${deletingExercise?.name}” trafi do kosza i zniknie ze wszystkich zestawów. Przez 30 dni możesz je przywrócić do biblioteki.`}
+        description={`Ćwiczenie „${deletingExercise?.name}” trafi do kosza i zniknie z biblioteki oraz szablonów zestawów. W planach pacjentów zostaje. Przez 30 dni możesz je przywrócić do biblioteki.`}
         confirmText="Usuń"
         variant="destructive"
         onConfirm={handleDelete}
