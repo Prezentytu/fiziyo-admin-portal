@@ -13,6 +13,8 @@ interface VerificationFloatingBarProps {
   isBusy?: boolean;
   /** Review actions next to the primary one (send to author, internal fixes, duplicate), in display order. */
   secondary?: readonly FloatingBarAction[];
+  /** Narrow sheet (notes panel docked on the right): the hint takes its own line and the actions wrap below it. */
+  isNarrow?: boolean;
 }
 
 export interface FloatingBarAction {
@@ -36,16 +38,18 @@ export function VerificationFloatingBar({
   onPrimary,
   isBusy = false,
   secondary,
+  isNarrow = false,
 }: VerificationFloatingBarProps) {
   return (
     <div
       className="sticky -bottom-4 z-30 -mx-4 mt-2 border-t-[0.5px] border-separator bg-card px-4 py-3 sm:-mx-8 sm:px-8 lg:-bottom-6 xl:-mx-11 xl:px-11 2xl:-bottom-8"
       data-testid="verification-floating-bar"
     >
-      <div className="flex w-full flex-wrap items-center gap-3 sm:flex-nowrap">
+      <div className={cn('flex w-full flex-wrap items-center gap-3', isNarrow ? 'justify-end' : 'sm:flex-nowrap')}>
         <p
           className={cn(
             'min-w-0 flex-1 text-[14px] leading-5',
+            isNarrow && 'basis-full',
             !isBlocked
               ? 'text-label-secondary'
               : acceptSuggestions
@@ -81,6 +85,7 @@ export function VerificationFloatingBar({
               <Button
                 type="button"
                 variant="ghost"
+                size={isNarrow ? 'sm' : undefined}
                 disabled
                 data-testid={action.testId}
                 className="pointer-events-none"
@@ -93,6 +98,7 @@ export function VerificationFloatingBar({
               key={action.testId}
               type="button"
               variant="ghost"
+              size={isNarrow ? 'sm' : undefined}
               onClick={action.onClick}
               disabled={isBusy}
               data-testid={action.testId}
