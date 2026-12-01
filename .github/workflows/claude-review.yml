@@ -42,10 +42,28 @@ jobs:
           ref: ${{ env.HEAD_SHA }}
           # Pełna historia wszystkich gałęzi: przyrost od poprzedniego werdyktu, `git blame`, reguły z bazy.
           fetch-depth: 0
+      # Dependabot nie dostaje review: claude-code-action odrzuca aktora-bota, a run dependabota ma token
+      # tylko do odczytu i nie widzi sekretów repo. Check przechodzi bez recenzji tylko dla PR otwartego
+      # przez dependabota, gdy run wywołał dependabot (push człowieka na tę gałąź idzie na pełne review)
+      # i diff od bazy dotyka wyłącznie package.json i package-lock.json. Bump akcji w workflowach nie
+      # przechodzi tędy. Brak werdyktu w komentarzu = merge tylko przez człowieka (agent-merge.yml).
+      - name: Dependabot
+        id: dep
+        if: github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]'
+        run: |
+          files=$(git diff --name-only "$(git merge-base "origin/$BASE" "$HEAD_SHA")" "$HEAD_SHA") || { echo "Diff nieczytelny: pełne review"; exit 0; }
+          other=$(grep -vxE 'package(-lock)?\.json' <<<"$files" || true)
+          if [ -n "$files" ] && [ -z "$other" ]; then
+            echo "::notice::Dependabot, tylko package.json i package-lock.json: bez review modelu, merge u człowieka"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            printf 'Pliki poza manifestem npm, pełne review:\n%s\n' "$other"
+          fi
       # Approve albo prośba o zmiany od bota dotyczy tylko SHA, dla którego zapadł werdykt. Na starcie,
       # nie po akcji, żeby zniknęły też przy timeoucie, awarii akcji i PR zmieniającym ten plik.
       # Run dla starego SHA (rerun po nowym pushu) niczego nie rusza.
       - name: Stare review bota
+        if: steps.dep.outputs.skip != 'true'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -66,6 +84,7 @@ jobs:
       # Wszystko inne, nowy katalog i każdy błąd po drodze idą na Opusa.
       - name: Model
         id: model
+        if: steps.dep.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           # API listy plików PR kończy się na 3000; większy PR idzie na Opusa.
@@ -96,6 +115,7 @@ jobs:
       # („Resource not accessible by integration”), GITHUB_TOKEN z `checks: read` tak.
       - name: Kontekst recenzji
         id: ctx
+        if: steps.dep.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -150,6 +170,7 @@ jobs:
           { echo "checks<<$delim"; echo "$checks"; echo "$delim"; } >> "$GITHUB_OUTPUT"
       - uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1
         id: review
+        if: steps.dep.outputs.skip != 'true'
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # PR-y od agentów (Skrzynka) też dostają review.
@@ -187,7 +208,7 @@ jobs:
       # wymaganych approve ani do zgody na merge; to widok werdyktu. Stare review czyści krok przed akcją.
       # Wymaga „Allow GitHub Actions to create and approve pull requests”; bez niego tylko ostrzeżenie.
       - name: Review na PR
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.dep.outputs.skip != 'true' }}
         # Błąd API nie zmienia werdyktu: o kolorze checku decyduje krok Werdykt.
         continue-on-error: true
         env:
@@ -208,6 +229,7 @@ jobs:
             -f body="Automatyczny werdykt Claude review z CI (nie człowiek): $verdict ${HEAD_SHA:0:7}. Szczegóły w komentarzu zbiorczym." >/dev/null \
             || echo "::warning::Review $want nie przeszło (ustawienie Actions: create and approve pull requests)"
       - name: Werdykt
+        if: steps.dep.outputs.skip != 'true'
         env:
           OUT: ${{ steps.review.outputs.structured_output }}
           EXEC: ${{ steps.review.outputs.execution_file }}
