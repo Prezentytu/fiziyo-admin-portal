@@ -1,7 +1,8 @@
 # Review każdego PR przez Claude Code, jedyny automatyczny recenzent od 2026-11-12 (Cursor anulowany).
+# Wyjątek: PR dependabota z samym manifestem npm (krok Dependabot) przechodzi bez modelu.
 # Zasady recenzji nie żyją tutaj: prompt każe czytać `.cursor/agents/reviewer.md` i `sec-auditor.md`
-# z gałęzi bazowej (jeden opis roli lokalnie i w chmurze). Ten sam przepływ co w fizjo-app; różnice tylko
-# w liście niskiego ryzyka kroku Model i w nazwach jobów CI w prompcie.
+# z gałęzi bazowej (jeden opis roli lokalnie i w chmurze). Ten sam przepływ co w fizjo-app; różnice:
+# lista niskiego ryzyka kroku Model, nazwy jobów CI w prompcie i krok Dependabot.
 # PR, który zmienia ten plik, nie dostaje review (akcja bierze wersję z main i się pomija): check jest czerwony.
 # Rozliczenie: subskrypcja Claude przez CLAUDE_CODE_OAUTH_TOKEN (`claude setup-token`).
 # Wymaga aplikacji GitHub "Claude" zainstalowanej na repo (id-token: write).
