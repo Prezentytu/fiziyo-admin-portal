@@ -36,7 +36,7 @@ export type ChatViewSpec =
       replacesAssignmentId?: string;
       exerciseIds: string[];
       note?: string;
-      /** Only from the thread itself (a scanned note), never from the model. */
+      /** From a scanned note in the thread or validated model dose edits (SPEC-079). */
       doses?: Record<string, DraftDose>;
       /** Only from the thread itself: rows of the proposal this card continues (`SetDraftReturn.items`). */
       items?: DraftItem[];
@@ -149,6 +149,37 @@ const knownFactsList = z
     [...new Set((facts ?? []).map((f) => f.trim().toLowerCase()).filter((f) => KNOWN_FACT_KEYS.has(f)))]
   );
 
+const doseInt = (min: number, max: number) =>
+  z
+    .number()
+    .int()
+    .min(min)
+    .max(max)
+    .nullish()
+    .catch(undefined)
+    .transform((value) => (value == null ? undefined : value));
+
+const DRAFT_DOSE_SCHEMA = z
+  .object({
+    sets: doseInt(1, 20),
+    reps: doseInt(1, 200),
+    duration: doseInt(1, 3600),
+    executionTime: doseInt(1, 600),
+    restSets: doseInt(0, 600),
+    restReps: doseInt(0, 300),
+  })
+  .transform((dose): DraftDose | undefined => {
+    const clean: DraftDose = {
+      ...(dose.sets !== undefined ? { sets: dose.sets } : {}),
+      ...(dose.reps !== undefined ? { reps: dose.reps } : {}),
+      ...(dose.duration !== undefined ? { duration: dose.duration } : {}),
+      ...(dose.executionTime !== undefined ? { executionTime: dose.executionTime } : {}),
+      ...(dose.restSets !== undefined ? { restSets: dose.restSets } : {}),
+      ...(dose.restReps !== undefined ? { restReps: dose.restReps } : {}),
+    };
+    return Object.keys(clean).length > 0 ? clean : undefined;
+  });
+
 /** Wire shape of `POST /api/chat/dispatch` → `spec`; every field except `component` may be null. */
 const RAW_SPEC_SCHEMA = z.object({
   component: z.string(),
@@ -158,6 +189,7 @@ const RAW_SPEC_SCHEMA = z.object({
   replacesAssignmentId: optionalText,
   exerciseIds: idList,
   warmupExerciseIds: idList,
+  doses: z.record(z.string(), DRAFT_DOSE_SCHEMA.nullish().catch(undefined)).nullish().catch(undefined),
   knownFacts: knownFactsList,
   query: optionalText,
   filter: optionalText,
@@ -194,6 +226,23 @@ function cleanOptions(options: readonly string[] | null | undefined, limit: numb
     .slice(0, limit);
 }
 
+function cleanDoses(
+  rawDoses: Readonly<Record<string, DraftDose | null | undefined>> | null | undefined,
+  exerciseIds: readonly string[],
+  hasSetId: boolean
+): Record<string, DraftDose> | undefined {
+  if (!rawDoses) return undefined;
+  const allowed = exerciseIds.length > 0 ? new Set(exerciseIds) : null;
+  if (!allowed && !hasSetId) return undefined;
+  const result: Record<string, DraftDose> = {};
+  for (const [rawId, dose] of Object.entries(rawDoses)) {
+    const id = rawId.trim();
+    if (!id || !dose || (allowed && !allowed.has(id))) continue;
+    result[id] = dose;
+  }
+  return Object.keys(result).length > 0 ? result : undefined;
+}
+
 /**
  * Turns whatever the dispatcher returned into one renderable card. A spec missing the data
  * its card needs degrades to the closest card that can still help, never to free text.
@@ -204,10 +253,11 @@ export function toChatViewSpec(input: unknown): ChatViewSpec {
   const raw = parsed.data;
 
   switch (raw.component) {
-    case 'SetDraft':
+    case 'SetDraft': {
       if (!raw.setId && !raw.baseSetId && raw.exerciseIds.length === 0) {
         return raw.patientId ? { component: 'PatientPeek', patientId: raw.patientId } : UNSUPPORTED_SPEC;
       }
+      const doses = cleanDoses(raw.doses, raw.exerciseIds, Boolean(raw.setId || raw.baseSetId));
       return {
         component: 'SetDraft',
         patientId: raw.patientId,
@@ -216,9 +266,11 @@ export function toChatViewSpec(input: unknown): ChatViewSpec {
         ...(raw.replacesAssignmentId ? { replacesAssignmentId: raw.replacesAssignmentId } : {}),
         exerciseIds: raw.exerciseIds,
         note: raw.note,
+        ...(doses ? { doses } : {}),
         ...warmupOf(raw.exerciseIds, raw.warmupExerciseIds),
         ...(raw.knownFacts.length > 0 ? { knownFacts: raw.knownFacts } : {}),
       };
+    }
     case 'AssignSummary':
       if (raw.patientId && raw.setId) return { component: 'AssignSummary', patientId: raw.patientId, setId: raw.setId };
       if (raw.setId) return { component: 'SetDraft', setId: raw.setId, exerciseIds: [] };

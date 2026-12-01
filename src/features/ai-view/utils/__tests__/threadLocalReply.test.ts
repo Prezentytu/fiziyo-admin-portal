@@ -147,9 +147,16 @@ describe('countQuestion', () => {
     expect(countQuestion(text)).toBe(focus);
   });
 
-  it('leaves other questions to the assistant', () => {
+  it('leaves other questions and clinical plan instructions to the assistant', () => {
     expect(countQuestion('ile serii dać na kolano?')).toBeNull();
     expect(countQuestion('pokaż pacjentów')).toBeNull();
+    expect(countQuestion('Zmniejsz liczbę serii w zestawie pacjenta do 2')).toBeNull();
+    expect(countQuestion('Ile powtórzeń ma pacjent w planie?')).toBeNull();
+    expect(
+      countQuestion(
+        'Pacjent Przemyslaw Baranski ma przypisany zestaw "4. Tył uda – siła". Skróć w nim każde ćwiczenie tak, żeby jedno ćwiczenie trwało maksymalnie 4 minuty (łącznie z przerwami między seriami). Zachowaj liczbę powtórzeń w serii, jeśli się da – tnij najpierw liczbę serii i przerwy. Pokaż zmianę planu do zatwierdzenia.'
+      )
+    ).toBeNull();
   });
 });
 

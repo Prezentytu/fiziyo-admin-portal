@@ -108,4 +108,43 @@ describe('SPEC-076 (pkt 2 & 6): PatientPeekCard', () => {
     fireEvent.click(screen.getByTestId('peek-plan-swap-ex-1-btn'));
     expect(mockState.sendMessage).toHaveBeenCalledWith(expect.stringContaining('Przysiad głęboki'));
   });
+
+  // SPEC-079: pacjent z 8 przypisanymi planami pokazuje 3 domyślnie + przycisk rozwinięcia wszystkich 8.
+  it('przy ponad 3 planach pozwala rozwinąć wszystkie przypisane zestawy pacjenta', () => {
+    mockState.patients = [{ id: 'p-8', name: 'Przemysław Barański' }];
+    mockState.assignments = Array.from({ length: 8 }, (_, idx) => ({
+      id: `assign-${idx + 1}`,
+      status: 'ACTIVE',
+      assignedAt: `2026-11-${String(idx + 10).padStart(2, '0')}T10:00:00Z`,
+      exerciseSet: {
+        id: `set-${idx + 1}`,
+        name: `${idx + 1}. Zestaw`,
+        exerciseMappings: [
+          {
+            id: `map-${idx + 1}`,
+            exerciseId: 'ex-1',
+            order: 1,
+            sets: 3,
+            reps: 10,
+            exercise: { id: 'ex-1', name: 'Mostek', type: 'REPS', side: 'NONE' },
+          },
+        ],
+      },
+    }));
+
+    render(<PatientPeekCard spec={{ component: 'PatientPeek', patientId: 'p-8' }} testId="peek" messageId="m8" />);
+
+    expect(screen.getByText('8. Zestaw')).toBeInTheDocument();
+    expect(screen.queryByText('4. Zestaw')).toBeNull();
+    const toggleBtn = screen.getByTestId('peek-plan-toggle-all-plans-btn');
+    expect(toggleBtn).toHaveTextContent('Pokaż wszystkie plany (8)');
+
+    fireEvent.click(toggleBtn);
+    expect(screen.getByText('4. Zestaw')).toBeInTheDocument();
+    expect(screen.getByText('1. Zestaw')).toBeInTheDocument();
+    expect(toggleBtn).toHaveTextContent('Pokaż mniej');
+
+    fireEvent.click(toggleBtn);
+    expect(screen.queryByText('4. Zestaw')).toBeNull();
+  });
 });

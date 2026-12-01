@@ -14,6 +14,7 @@ import type { ExerciseMapping } from '@/features/assignment/types';
 import { GET_PATIENT_ASSIGNMENTS_BY_USER_QUERY } from '@/graphql/queries/patientAssignments.queries';
 import { GET_PATIENT_WEEKLY_ADHERENCE_QUERY } from '@/graphql/queries/workoutSessions.queries';
 import {
+  DEFAULT_VISIBLE_PLANS,
   summarizePatientPlans,
   type PatientPlanSummary,
   type PlanAdherenceSource,
@@ -82,6 +83,7 @@ export function PatientPlanSection({
     exercises: ExerciseExecutionCardData[];
     index: number;
   } | null>(null);
+  const [showAllPlans, setShowAllPlans] = useState(false);
 
   const previewCardsByPlan = useMemo(() => {
     const byPlan = new Map<
@@ -115,10 +117,12 @@ export function PatientPlanSection({
   if (plans.length === 0) {
     return <ChatCardEmpty testId={`${testId}-empty`}>Pacjent nie ma teraz aktywnego planu.</ChatCardEmpty>;
   }
+  const visiblePlans = showAllPlans ? plans : plans.slice(0, DEFAULT_VISIBLE_PLANS);
+  const hasMorePlans = plans.length > DEFAULT_VISIBLE_PLANS;
 
   return (
     <div className="flex flex-col gap-3" data-testid={testId}>
-      {plans.map((plan) => {
+      {visiblePlans.map((plan) => {
         const planPreview = previewCardsByPlan.get(plan.assignmentId);
         return (
           <section
@@ -200,6 +204,18 @@ export function PatientPlanSection({
           </section>
         );
       })}
+      {hasMorePlans && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => setShowAllPlans((current) => !current)}
+          className="self-start text-[13px] text-label-secondary hover:text-foreground"
+          data-testid={`${testId}-toggle-all-plans-btn`}
+        >
+          {showAllPlans ? 'Pokaż mniej' : `Pokaż wszystkie plany (${plans.length})`}
+        </Button>
+      )}
       <ChatPhonePreviewDialog
         open={previewState !== null}
         onOpenChange={(open) => {

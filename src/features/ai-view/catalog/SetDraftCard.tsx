@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@apollo/client/react';
 import {
   BookmarkPlus,
   Flame,
@@ -22,11 +23,13 @@ import { Input } from '@/components/ui/input';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ExerciseThumbnail } from '@/components/shared/exercise/ExerciseThumbnail';
+import type { ExerciseOverrideFields } from '@/components/shared/exercise/exerciseOverride';
 import { buildExerciseImageUrls } from '@/components/shared/exercise/adapters';
 import {
   ExerciseParametersFields,
   type ExerciseParameterValues,
 } from '@/components/shared/exercise/ExerciseParametersFields';
+import { GET_PATIENT_ASSIGNMENTS_BY_USER_QUERY } from '@/graphql/queries/patientAssignments.queries';
 import { normalizeExerciseType } from '@/utils/exerciseEnums';
 import { isV33ExerciseRecord } from '@/utils/exerciseRecordVersion';
 import { formatExerciseCount } from '@/utils/polishPlural';
@@ -46,6 +49,7 @@ import { searchExercises } from '../utils/exerciseLookup';
 import { rhythmOfFrequency } from '../utils/schedulePlan';
 import { seedDraftItems } from '../utils/seedDraft';
 import {
+  draftItemFromAssignmentMapping,
   draftItemFromExercise,
   applyParameterPatch,
   draftParameterValues,
@@ -58,6 +62,7 @@ import {
   proposeDraftName,
   draftReturnOf,
   proposeDraftDescription,
+  type AssignmentDefaultsSource,
   type DraftItem,
   type SetDraftPayload,
 } from '../utils/setDraft';
@@ -373,6 +378,34 @@ function DraftRow({
   );
 }
 
+type SeedMappingParameter = NonNullable<Parameters<typeof seedDraftItems>[0]['sets'][number]['exerciseMappings']>[number];
+type AssignmentMappingForDraft = Parameters<typeof draftItemFromAssignmentMapping>[0] & SeedMappingParameter;
+
+interface DraftAssignmentSource extends AssignmentDefaultsSource {
+  id: string;
+  exerciseOverrides?: string | null;
+  frequency?: Parameters<typeof rhythmOfFrequency>[0];
+  exerciseSet?: {
+    id: string;
+    name: string;
+    exerciseMappings?: ReadonlyArray<AssignmentMappingForDraft> | null;
+  } | null;
+}
+
+interface DraftAssignmentsResponse {
+  patientAssignments?: DraftAssignmentSource[];
+}
+
+function parseAssignmentOverrides(json?: string | null): Record<string, ExerciseOverrideFields> {
+  if (!json) return {};
+  try {
+    const parsed: unknown = JSON.parse(json);
+    return typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, ExerciseOverrideFields>) : {};
+  } catch {
+    return {};
+  }
+}
+
 function lockedNote(chosen: string | undefined): string {
   if (chosen === 'saved') return 'Zapisane w katalogu';
   if (chosen === SUPERSEDED || chosen === 'added') return 'Nowsza wersja tego zestawu jest poniżej';
@@ -398,13 +431,34 @@ export function SetDraftCard({ spec, testId, messageId, chosen, request }: CardP
   const [items, setItems] = useState<DraftItem[] | null>(null);
   const set = spec.setId ? organizationSets.find((candidate) => candidate.id === spec.setId) : undefined;
   const baseSet = spec.baseSetId ? organizationSets.find((candidate) => candidate.id === spec.baseSetId) : undefined;
+  const needsPatientAssignment = Boolean(spec.patientId && spec.replacesAssignmentId);
+  const { data: assignmentsData, loading: assignmentsLoading } = useQuery<DraftAssignmentsResponse>(
+    GET_PATIENT_ASSIGNMENTS_BY_USER_QUERY,
+    { variables: { userId: spec.patientId ?? '' }, skip: !needsPatientAssignment }
+  );
+  const replacedAssignment = useMemo(
+    () =>
+      needsPatientAssignment
+        ? assignmentsData?.patientAssignments?.find((candidate) => candidate.id === spec.replacesAssignmentId)
+        : undefined,
+    [assignmentsData?.patientAssignments, needsPatientAssignment, spec.replacesAssignmentId]
+  );
+  const assignmentReady = !needsPatientAssignment || !assignmentsLoading || assignmentsData !== undefined;
   const seedDetailIds = useMemo(() => {
     if (items !== null) return items.map((item) => item.exerciseId);
-    const fromMappings = [...(set?.exerciseMappings ?? []), ...(baseSet?.exerciseMappings ?? [])].map(
-      (mapping) => mapping.exerciseId
-    );
+    const fromMappings = [
+      ...(set?.exerciseMappings ?? []),
+      ...(baseSet?.exerciseMappings ?? []),
+      ...(replacedAssignment?.exerciseSet?.exerciseMappings ?? []),
+    ].map((mapping) => mapping.exerciseId);
     return [...new Set([...spec.exerciseIds, ...fromMappings])];
-  }, [baseSet?.exerciseMappings, items, set?.exerciseMappings, spec.exerciseIds]);
+  }, [
+    baseSet?.exerciseMappings,
+    items,
+    replacedAssignment?.exerciseSet?.exerciseMappings,
+    set?.exerciseMappings,
+    spec.exerciseIds,
+  ]);
   // Treść ćwiczeń szkicu (wersja rekordu, strona, typ) dociąga się osobno także dla zestawów z setId/baseSetId (SPEC-068 K5).
   const { exercises, loading, detailsReady, detailsPending, ensureDetailsReady } = useAvailableExercises(
     organizationId,
@@ -413,13 +467,26 @@ export function SetDraftCard({ spec, testId, messageId, chosen, request }: CardP
   );
   const patient = spec.patientId ? patients.find((candidate) => candidate.id === spec.patientId) : undefined;
   const byId = useMemo(() => new Map(exercises.map((exercise) => [exercise.id, exercise])), [exercises]);
+  const baseAssignmentItems = useMemo(() => {
+    const mappings = replacedAssignment?.exerciseSet?.exerciseMappings;
+    if (!replacedAssignment || !mappings?.length) return undefined;
+    const overrides = parseAssignmentOverrides(replacedAssignment.exerciseOverrides);
+    const map = new Map<string, DraftItem>();
+    for (const mapping of mappings) {
+      const override = overrides[mapping.id] ?? overrides[mapping.exerciseId];
+      if (override?.hidden) continue;
+      const resolvedExercise = byId.get(mapping.exerciseId) ?? mapping.exercise ?? undefined;
+      map.set(mapping.exerciseId, draftItemFromAssignmentMapping(mapping, override, replacedAssignment, resolvedExercise));
+    }
+    return map.size > 0 ? map : undefined;
+  }, [byId, replacedAssignment]);
 
   const [missingSet, setMissingSet] = useState(false);
   const [search, setSearch] = useState<string | null>(null);
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const locked = chosen !== undefined;
 
-  // Seeded once what it comes from is here: defaults come from the exercise, a catalog set's mapping wins.
+  // Seeded once what it comes from is here: patient assignment overrides win over catalog mappings (SPEC-079).
   if (items === null) {
     const seed = seedDraftItems({
       setId: spec.setId,
@@ -432,6 +499,9 @@ export function SetDraftCard({ spec, testId, messageId, chosen, request }: CardP
       setsReady,
       exercises,
       exercisesReady: !loading,
+      baseAssignmentItems,
+      assignmentReady,
+      fallbackSet: replacedAssignment?.exerciseSet ?? undefined,
       missingSettled: !detailsPending,
     });
     if (seed) {
@@ -442,8 +512,14 @@ export function SetDraftCard({ spec, testId, messageId, chosen, request }: CardP
 
   // Co karta trzyma teraz (ze zmianami fizjoterapeuty): wraca tu nowe ćwiczenie i „dodaj ćwiczenie X” z czatu.
   const draftReturn = useMemo(
-    () => (items ? draftReturnOf(items, { patientId: patient?.id, note: spec.note ?? set?.name }) : null),
-    [items, patient?.id, spec.note, set?.name]
+    () =>
+      items
+        ? draftReturnOf(items, {
+            patientId: patient?.id,
+            note: spec.note ?? set?.name ?? baseSet?.name ?? replacedAssignment?.exerciseSet?.name,
+          })
+        : null,
+    [baseSet?.name, items, patient?.id, replacedAssignment?.exerciseSet?.name, set?.name, spec.note]
   );
   useEffect(() => {
     if (locked || !draftReturn) return undefined;
@@ -490,7 +566,8 @@ export function SetDraftCard({ spec, testId, messageId, chosen, request }: CardP
     setItems(items.map((item, position) => (position === index ? { ...item, ...patch } : item)));
 
   const patientNames = patients.map((candidate) => candidate.name);
-  const name = proposeDraftName({ setName: set?.name ?? baseSet?.name, topic: spec.note, avoid: patientNames });
+  const basePlanName = set?.name ?? baseSet?.name ?? replacedAssignment?.exerciseSet?.name;
+  const name = proposeDraftName({ setName: basePlanName, topic: spec.note, avoid: patientNames });
   // Wersja rekordu wchodzi do szkicu tutaj, nie do stanu: kolejne kroki (harmonogram, podsumowanie) czytają ją ze szkicu.
   const draftItems = items.map((item) => {
     const catalog = byId.get(item.exerciseId);
@@ -515,9 +592,9 @@ export function SetDraftCard({ spec, testId, messageId, chosen, request }: CardP
   const draft: SetDraftPayload = {
     name,
     patientId: patient?.id,
-    sourceSetId: set?.id ?? baseSet?.id,
+    sourceSetId: set?.id ?? baseSet?.id ?? replacedAssignment?.exerciseSet?.id,
     ...(spec.replacesAssignmentId ? { replacesAssignmentId: spec.replacesAssignmentId } : {}),
-    rhythm: rhythmOfFrequency(set?.frequency ?? baseSet?.frequency),
+    rhythm: rhythmOfFrequency(set?.frequency ?? baseSet?.frequency ?? replacedAssignment?.frequency),
     items: draftItems,
   };
   const minutes = draftMinutes(draftItems);
@@ -587,7 +664,12 @@ export function SetDraftCard({ spec, testId, messageId, chosen, request }: CardP
         <>
           <span>{formatExerciseCount(items.length)}</span>
           {patient && <span>dla: {patient.name}</span>}
-          {!set && <span>Propozycja zestawu</span>}
+          {spec.replacesAssignmentId ? (
+            <span>Zmiana obecnego planu</span>
+          ) : (
+            !set && <span>Propozycja zestawu</span>
+          )}
+          {spec.doses && Object.keys(spec.doses).length > 0 && <span>Zaktualizowane dawki</span>}
         </>
       }
       footer={
@@ -779,8 +861,8 @@ export function SetDraftCard({ spec, testId, messageId, chosen, request }: CardP
         </div>
       )}
 
-      {/* Zestaw z opisu (bez zestawu z katalogu): pytania, które pomagają dobrać ćwiczenia trafniej. */}
-      {!set && !locked && spec.note && (
+      {/* Zestaw z opisu (bez istniejącego zestawu/planu): pytania, które pomagają dobrać ćwiczenia trafniej. */}
+      {!set && !baseSet && !spec.baseSetId && !spec.replacesAssignmentId && !locked && spec.note && (
         <ClarifyChips
           hint="Zaznacz odpowiedzi, trafią gotowe do wiadomości, a lepiej dobiorę ćwiczenia."
           questions={draftClarifyQuestions({ request, note: spec.note, knownFacts: spec.knownFacts })}

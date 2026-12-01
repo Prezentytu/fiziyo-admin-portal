@@ -4,6 +4,12 @@ import {
   type CatalogZeroableDose,
   type ExerciseLikeForDefaults,
 } from '@/features/exercise-sets/utils/exerciseDefaults';
+import type { ExerciseOverrideFields } from '@/components/shared/exercise/exerciseOverride';
+import {
+  resolveEffectiveExerciseParams,
+  type EffectiveMappingSource,
+} from '@/components/shared/exercise/resolveEffectiveExerciseParams';
+import { isV33ExerciseRecord } from '@/utils/exerciseRecordVersion';
 import { format } from 'date-fns';
 
 import {
@@ -43,22 +49,42 @@ export interface DraftItem {
   isWarmup?: boolean;
 }
 
-/** Numbers a source wrote for an exercise (a visit note's "3×15"); they win over the catalog defaults. */
+/** Numbers a source wrote for an exercise (a visit note's "3×15" or chat dose edits); they win over defaults. */
 export interface DraftDose {
   sets?: number;
   reps?: number;
   duration?: number;
+  executionTime?: number;
+  restSets?: number;
+  restReps?: number;
 }
 
 export function applyDose(item: DraftItem, dose: DraftDose | undefined): DraftItem {
   if (!dose) return item;
   const sets = dose.sets ?? item.sets;
+  const restSets = dose.restSets ?? item.restSets;
+  const restReps = dose.restReps ?? item.restReps;
   // "3 × 30 s" without repetitions is one held repetition per series: the player counts
   // `executionTime`, and `duration` is legacy, so the note's time goes there.
   if (dose.duration !== undefined && dose.reps === undefined) {
-    return { ...item, sets, reps: 1, executionTime: dose.duration, duration: 0 };
+    return {
+      ...item,
+      sets,
+      reps: 1,
+      executionTime: dose.executionTime ?? dose.duration,
+      duration: 0,
+      restSets,
+      restReps,
+    };
   }
-  return { ...item, sets, reps: dose.reps ?? item.reps };
+  return {
+    ...item,
+    sets,
+    reps: dose.reps ?? item.reps,
+    ...(dose.executionTime !== undefined ? { executionTime: dose.executionTime } : {}),
+    restSets,
+    restReps,
+  };
 }
 
 /** A set the therapist is composing in the thread; JSON-safe, so it survives a reload of the conversation. */
@@ -165,6 +191,61 @@ export function draftItemFromMapping(
     tempo: mapping.tempo || undefined,
     notes: mapping.notes || undefined,
     loadKg: mapping.load?.loadWeightKg ?? undefined,
+  };
+}
+
+export interface AssignmentDefaultsSource {
+  assignedSets?: number | null;
+  assignedReps?: number | null;
+  assignedDuration?: number | null;
+  assignedExecutionTime?: number | null;
+  assignedRestBetweenSets?: number | null;
+  assignedRestBetweenReps?: number | null;
+}
+
+type AssignmentMappingInput = EffectiveMappingSource & {
+  exerciseId: string;
+  exercise?: (EffectiveMappingSource['exercise'] & ExerciseLikeForDefaults & { id: string; type?: string | null }) | null;
+};
+
+/**
+ * Dziedziczy realną dawkę z aktywnego przypisania pacjenta (mapping.overridesJson + assignment.exerciseOverrides + assigned*).
+ * Chroni przed zresetowaniem np. Nordic Curl do domyślnego 1×3 z katalogu podczas korekty planu (SPEC-079).
+ */
+export function draftItemFromAssignmentMapping(
+  mapping: AssignmentMappingInput,
+  override?: ExerciseOverrideFields | null,
+  assignment?: AssignmentDefaultsSource | null,
+  exercise?: ExerciseLikeForDefaults & { id: string; type?: string | null }
+): DraftItem {
+  const resolvedExercise = exercise ?? mapping.exercise ?? undefined;
+  const effectiveSource = (
+    resolvedExercise ? { ...mapping, exercise: { ...mapping.exercise, ...resolvedExercise } } : mapping
+  ) as EffectiveMappingSource;
+  const effective = resolveEffectiveExerciseParams(effectiveSource, override);
+  const sets = assignment?.assignedSets ?? effective.sets;
+  const reps = assignment?.assignedReps ?? effective.reps;
+  const rawDuration = assignment?.assignedDuration ?? effective.duration;
+  const executionTime =
+    assignment?.assignedExecutionTime ??
+    (assignment?.assignedDuration != null && effective.isTimeBased ? 0 : (effective.executionTime ?? 0));
+  const duration = rawDuration !== undefined && rawDuration !== null ? rawDuration : 0;
+  return {
+    exerciseId: mapping.exerciseId,
+    sets,
+    reps,
+    duration,
+    executionTime,
+    restSets: assignment?.assignedRestBetweenSets ?? effective.restSets,
+    restReps: assignment?.assignedRestBetweenReps ?? effective.restReps,
+    preparationTime: effective.preparationTime,
+    side: effective.side,
+    ...(resolvedExercise?.type ? { exerciseType: resolvedExercise.type } : {}),
+    ...(resolvedExercise ? { catalog: getCatalogZeroableDose(resolvedExercise) } : {}),
+    ...(isV33ExerciseRecord(resolvedExercise) ? { alternatingPerSide: true } : {}),
+    ...(effective.tempo ? { tempo: effective.tempo } : {}),
+    ...(effective.notes ? { notes: effective.notes } : {}),
+    ...(effective.loadKg != null ? { loadKg: effective.loadKg } : {}),
   };
 }
 
