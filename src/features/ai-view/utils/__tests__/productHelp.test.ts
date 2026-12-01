@@ -136,6 +136,11 @@ describe('product help routing', () => {
     expect(
       productHelpFor('Cześć, dopiero zaczynam z FiziYo — co dokładnie potrafisz i od czego zacząć?')?.topic
     ).toBe('capabilities-overview');
+    expect(productHelpFor('Co potrafisz jako asystent FiziYo?')?.topic).toBe('capabilities-overview');
+    expect(
+      productHelpFor('Co potrafisz jako asystent FiziYo? Jakie funkcje aplikacji pacjenta, podglądu i planowania obsługujesz?')
+    ).toBeUndefined();
+    expect(productHelpFor('Co potrafi aplikacja mobilna pacjenta FiziYo?')?.topic).toBe('mobile-app-features');
     expect(productHelpFor('Od czego zacząć ćwiczenia po ACL?')).toBeUndefined();
     expect(productHelpFor('Kto z moich pacjentów nie ma konta w aplikacji i komu kończy się plan?')).toBeUndefined();
   });

@@ -118,4 +118,15 @@ describe('product help cards', () => {
       expect.objectContaining({ type: 'bug', description: 'Dźwięk znika po drugim ćwiczeniu' })
     );
   });
+
+  it('renders mobile-app-features with readable bullets including family profiles, phone preview and footer note', () => {
+    render(<ProductHelpCard {...props} spec={{ component: 'ProductHelp', topic: 'mobile-app-features' }} />);
+    const items = screen.getAllByRole('listitem');
+    expect(items).toHaveLength(5);
+    expect(screen.getByText(/profile bliskich/i)).toBeInTheDocument();
+    expect(screen.getByText(/Podgląd na telefonie/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Aplikacja nie ma obecnie bezpośredniego czatu pacjent–terapeuta/)
+    ).toBeInTheDocument();
+  });
 });
