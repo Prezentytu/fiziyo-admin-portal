@@ -12,6 +12,7 @@ import { ImagePlaceholder } from '@/components/shared/ImagePlaceholder';
 import { cn } from '@/lib/utils';
 import { getMediaUrl } from '@/utils/mediaUrl';
 import { getExerciseCardPreview } from '@/features/exercises/utils/exerciseCardPreview';
+import { useVimeoPosterUrl } from '@/hooks/useVimeoPosterUrl';
 import { getExerciseVideos } from '@/utils/exerciseVideos';
 import { isVimeoUrl, isYouTubeUrl } from '@/utils/videoEmbed';
 import { HIDE_EXERCISE_TAGS } from '@/components/shared/exercise';
@@ -80,7 +81,10 @@ export function VerificationTaskCard({
   const videos = getExerciseVideos(exercise);
   const mainVideo = videos[0];
   // Bez zdjęcia karta pokazuje klatkę z filmu YouTube, tak jak karta w „Ćwiczeniach”.
-  const { imageUrl, hasVideoWithoutFrame } = getExerciseCardPreview({ ...exercise, videoUrl: mainVideo });
+  const cardPreview = getExerciseCardPreview({ ...exercise, videoUrl: mainVideo });
+  const vimeoPosterUrl = useVimeoPosterUrl(mainVideo, cardPreview.hasVideoWithoutFrame);
+  const imageUrl = cardPreview.imageUrl ?? vimeoPosterUrl;
+  const hasVideoWithoutFrame = cardPreview.hasVideoWithoutFrame && !vimeoPosterUrl;
   const videoUrl = getMediaUrl(mainVideo);
   const isEmbeddedVideo = isYouTubeUrl(mainVideo) || isVimeoUrl(mainVideo);
   const previewVideoUrl = gifUrl || isEmbeddedVideo ? null : videoUrl;

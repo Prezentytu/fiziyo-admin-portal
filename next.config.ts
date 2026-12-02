@@ -21,6 +21,7 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "**.azurefd.net", pathname: "/**" },
       { protocol: "https", hostname: "img.clerk.com", pathname: "/**" },
       { protocol: "https", hostname: "img.youtube.com", pathname: "/**" },
+      { protocol: "https", hostname: "i.vimeocdn.com", pathname: "/video/**" },
       { protocol: "http", hostname: "localhost", pathname: "/**" },
     ],
   },
