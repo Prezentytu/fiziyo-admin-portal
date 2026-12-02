@@ -45,7 +45,8 @@ describe('getExerciseDefaultParams', () => {
       duration: 25,
       restSets: 40,
       restReps: 2,
-      executionTime: 0,
+      // Brak czasu w katalogu zostaje brakiem, a nie „Pacjent liczy sam” (T-0096).
+      executionTime: undefined,
       exerciseSide: 'right',
     });
   });

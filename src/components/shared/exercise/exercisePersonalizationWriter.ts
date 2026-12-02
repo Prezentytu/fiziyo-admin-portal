@@ -70,7 +70,8 @@ export type InheritedBaseline = Partial<{
   sets: number;
   reps: number;
   duration: number;
-  executionTime: number;
+  /** `null` = nie ustawiono; `0` = „Pacjent liczy sam” (T-0096). */
+  executionTime: number | null;
   restSets: number;
   restReps: number;
   preparationTime: number;

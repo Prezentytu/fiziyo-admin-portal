@@ -7,7 +7,8 @@ export interface OverrideInheritedParams {
   sets: number;
   reps: number;
   duration: number;
-  executionTime: number;
+  /** `null` = nie ustawiono na żadnym poziomie; `0` = „Pacjent liczy sam” (T-0096). */
+  executionTime: number | null;
   restSets: number;
   restReps: number;
   preparationTime: number;
@@ -31,7 +32,7 @@ export function resolveOverrideInheritedParams(mapping: EffectiveMappingSource):
     sets: effective.sets,
     reps: effective.reps,
     duration: effective.duration ?? 0,
-    executionTime: effective.executionTime ?? 0,
+    executionTime: effective.executionTime ?? null,
     restSets: effective.restSets,
     restReps: effective.restReps,
     preparationTime: effective.preparationTime,

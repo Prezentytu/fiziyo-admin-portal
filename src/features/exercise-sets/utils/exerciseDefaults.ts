@@ -10,7 +10,8 @@ export interface ExerciseParams {
   restSets: number;
   restReps: number;
   preparationTime: number;
-  executionTime: number;
+  /** `null` = nie ustawiono (dziedziczy), `0` = „Pacjent liczy sam” (T-0096). */
+  executionTime?: number;
   notes: string;
   exerciseSide: string;
   customName: string;
@@ -68,7 +69,7 @@ export const EMPTY_EXERCISE_PARAMS: ExerciseParams = {
   restSets: EXERCISE_PARAM_DEFAULTS.restSets,
   restReps: EXERCISE_PARAM_DEFAULTS.restReps,
   preparationTime: 0,
-  executionTime: 0,
+  executionTime: undefined,
   notes: '',
   exerciseSide: 'both',
   customName: '',
@@ -128,7 +129,7 @@ export function getExerciseDefaultParams(exercise: ExerciseLikeForDefaults): Exe
     restSets: exercise.defaultRestBetweenSets ?? exercise.restSets ?? EXERCISE_PARAM_DEFAULTS.restSets,
     restReps: exercise.defaultRestBetweenReps ?? exercise.restReps ?? EXERCISE_PARAM_DEFAULTS.restReps,
     preparationTime: exercise.preparationTime ?? 0,
-    executionTime: exercise.defaultExecutionTime ?? 0,
+    executionTime: exercise.defaultExecutionTime ?? undefined,
     // Notatka z katalogu nie jest uwagą fizjoterapeuty dla pacjenta (S-01 R2.2).
     notes: '',
     exerciseSide: normalizeExerciseSide(exercise.side) ?? normalizeExerciseSide(exercise.exerciseSide) ?? 'both',

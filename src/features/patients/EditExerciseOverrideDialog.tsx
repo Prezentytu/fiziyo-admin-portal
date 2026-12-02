@@ -293,7 +293,7 @@ function EditExerciseOverrideDialogContent({
   const [sets, setSets] = useState<number>(initialSets);
   const [reps, setReps] = useState<number>(initialReps);
   const [duration, setDuration] = useState<number>(initialDuration);
-  const [executionTime, setExecutionTime] = useState<number>(initialExecutionTime);
+  const [executionTime, setExecutionTime] = useState<number | null>(initialExecutionTime);
   const [restSets, setRestSets] = useState<number>(initialRestSets);
   const [restReps, setRestReps] = useState<number>(initialRestReps);
   const [preparationTime, setPreparationTime] = useState<number>(initialPreparationTime);
@@ -419,7 +419,7 @@ function EditExerciseOverrideDialogContent({
   const handleParametersChange = useCallback((patch: Partial<ExerciseParameterValues>) => {
     if ('sets' in patch && patch.sets != null) setSets(patch.sets);
     if ('reps' in patch && patch.reps != null) setReps(patch.reps);
-    if ('executionTime' in patch) setExecutionTime(patch.executionTime ?? 0);
+    if ('executionTime' in patch) setExecutionTime(patch.executionTime ?? null);
     if ('duration' in patch) setDuration(patch.duration ?? 0);
     if ('restSets' in patch) setRestSets(patch.restSets ?? 0);
     if ('restReps' in patch) setRestReps(patch.restReps ?? 0);
