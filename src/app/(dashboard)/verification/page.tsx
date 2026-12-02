@@ -3,7 +3,11 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useQuery, useMutation, useSubscription } from '@apollo/client/react';
 import { ReviewWorkflowBadges } from '@/features/verification/ReviewWorkflowBadges';
-import { parseReviewAssigneeFilter, type ReviewAssigneeFilter } from '@/features/verification/utils/reviewNotes';
+import {
+  parseReviewAssigneeFilter,
+  withOpenReport,
+  type ReviewAssigneeFilter,
+} from '@/features/verification/utils/reviewNotes';
 import { ASSIGN_EXERCISES_FOR_REVIEW_MUTATION } from '@/graphql/mutations/exerciseReviewNotes.mutations';
 import type { AssignExercisesForReviewResponse } from '@/graphql/types/exerciseReviewNote.types';
 import { segmentedSegmentVariants, segmentedTrackVariants } from '@/components/ui/segmented-control';
@@ -36,7 +40,6 @@ import { VerificationTaskCard } from '@/features/verification/VerificationTaskCa
 import { ReviewerAchievements } from '@/features/verification/ReviewerAchievements';
 import { VerificationIntro } from '@/features/verification/VerificationIntro';
 import { useSystemRole } from '@/hooks/useSystemRole';
-import { getExerciseReports, getExerciseReportsPage } from '@/services/exerciseReportService';
 import {
   buildVerificationSearchParams,
   clampVerificationPageSize,
@@ -75,7 +78,6 @@ import type {
   ArchiveExerciseVariables,
 } from '@/graphql/types/adminExercise.types';
 import { formatBatchArchiveSummary, runBatchArchive } from '@/features/verification/utils/batchArchive';
-import type { ExerciseReport } from '@/types/exercise-report.types';
 import { useVerificationSelection } from '@/features/verification/utils/verificationSelection';
 import { formatRelativeTime } from '@/utils/dateUtils';
 import { PageSheet } from '@/components/shared/page';
@@ -273,19 +275,6 @@ export default function VerificationPage() {
   const [assignee, setAssignee] = useState<ReviewAssigneeFilter>(() =>
     parseReviewAssigneeFilter(searchParams.get('assignee'))
   );
-  const [pageOpenReports, setPageOpenReports] = useState<ExerciseReport[]>([]);
-  const [pageReportsLoading, setPageReportsLoading] = useState(false);
-  const [reportedExercises, setReportedExercises] = useState<AdminExercise[]>([]);
-  const [reportedLoading, setReportedLoading] = useState(false);
-  const [reportedPageMeta, setReportedPageMeta] = useState({
-    totalCount: 0,
-    page: 1,
-    pageSize: initialPageSize,
-    totalPages: 0,
-    hasPreviousPage: false,
-    hasNextPage: false,
-  });
-  const [reportedCount, setReportedCount] = useState(0);
   const [archiveDialogOpen, setArchiveDialogOpen] = useState(false);
 
   const updateUrlState = useCallback(
@@ -384,7 +373,7 @@ export default function VerificationPage() {
     refetch: refetchQueue,
   } = useQuery<GetVerificationQueuePageResponse, GetVerificationQueuePageVariables>(GET_VERIFICATION_QUEUE_PAGE_QUERY, {
     variables: queueVariables,
-    skip: !canReviewExercises || activeFilter === 'reported',
+    skip: !canReviewExercises,
     fetchPolicy: 'cache-and-network',
   });
 
@@ -475,177 +464,23 @@ export default function VerificationPage() {
   );
   const [archiving, setArchiving] = useState(false);
   const canArchive = activeFilter === 'published';
-  // Zgłoszenia mają własną listę bez stanu weryfikatorów; w pozostałych zakładkach ćwiczenia można brać do siebie.
-  const canSelect = activeFilter !== 'reported';
+  // „Zgłoszone” to kolejka backendu jak inne (A1), więc i tu ćwiczenia można brać do siebie.
+  const canSelect = true;
   const [assignExercises, { loading: assigning }] = useMutation<AssignExercisesForReviewResponse>(
     ASSIGN_EXERCISES_FOR_REVIEW_MUTATION
   );
 
-  useEffect(() => {
-    if (!canReviewExercises) {
-      setReportedCount(0);
-      return;
-    }
-
-    let cancelled = false;
-    getExerciseReportsPage({ status: 'OPEN', page: 1, pageSize: 1 }).then((response) => {
-      if (!cancelled) {
-        setReportedCount(response.totalCount);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [canReviewExercises]);
-
-  useEffect(() => {
-    if (!canReviewExercises || activeFilter !== 'reported') {
-      setReportedExercises([]);
-      return;
-    }
-
-    let cancelled = false;
-    setReportedLoading(true);
-
-    getExerciseReportsPage({
-      status: 'OPEN',
-      search: debouncedSearch || undefined,
-      page,
-      pageSize,
-    })
-      .then((response) => {
-        if (cancelled) {
-          return;
-        }
-
-        setReportedPageMeta({
-          totalCount: response.totalCount,
-          page: response.page,
-          pageSize: response.pageSize,
-          totalPages: response.totalPages,
-          hasPreviousPage: response.hasPreviousPage,
-          hasNextPage: response.hasNextPage,
-        });
-
-        const grouped = new Map<string, ExerciseReport[]>();
-        for (const report of response.reports) {
-          const current = grouped.get(report.exerciseId) || [];
-          current.push(report);
-          grouped.set(report.exerciseId, current);
-        }
-
-        const mappedExercises: AdminExercise[] = Array.from(grouped.entries()).map(([exerciseId, reports]) => {
-          const latestReport = [...reports].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-          return {
-            id: exerciseId,
-            name: latestReport.exerciseName,
-            type: 'REPS',
-            isActive: true,
-            status: latestReport.routingTarget === 'UPDATE_PENDING' ? 'PUBLISHED' : 'PENDING_REVIEW',
-            hasOpenReport: true,
-            openReportCount: reports.length,
-            latestReport: {
-              reasonCategory: latestReport.reasonCategory,
-              description: latestReport.description,
-              reporterName: latestReport.reportedBy.name,
-              createdAt: latestReport.createdAt,
-              routingTarget: latestReport.routingTarget,
-            },
-          };
-        });
-        setReportedExercises(mappedExercises);
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setReportedLoading(false);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [canReviewExercises, activeFilter, debouncedSearch, page, pageSize]);
-
-  useEffect(() => {
-    if (!canReviewExercises || activeFilter === 'reported') {
-      setPageOpenReports([]);
-      return;
-    }
-
-    const queueItems = queueData?.verificationQueuePage.items ?? [];
-    if (queueItems.length === 0) {
-      setPageOpenReports([]);
-      return;
-    }
-
-    let cancelled = false;
-    setPageReportsLoading(true);
-
-    getExerciseReports({
-      status: 'OPEN',
-      exerciseIds: queueItems.map((exercise) => exercise.id),
-    })
-      .then((reports) => {
-        if (!cancelled) {
-          setPageOpenReports(reports);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setPageReportsLoading(false);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [canReviewExercises, activeFilter, queueData]);
-
-  const openReportsByExerciseId = useMemo(() => {
-    const grouped = new Map<string, ExerciseReport[]>();
-    for (const report of pageOpenReports) {
-      const current = grouped.get(report.exerciseId) || [];
-      current.push(report);
-      grouped.set(report.exerciseId, current);
-    }
-    return grouped;
-  }, [pageOpenReports]);
-
-  const exercises = useMemo(() => {
-    if (activeFilter === 'reported') {
-      return reportedExercises;
-    }
-
-    const queueItems = queueData?.verificationQueuePage.items ?? [];
-    return queueItems.map((exercise) => {
-      const reports = openReportsByExerciseId.get(exercise.id);
-      if (!reports || reports.length === 0) {
-        return exercise;
-      }
-
-      const latestReport = [...reports].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-      return {
-        ...exercise,
-        hasOpenReport: true,
-        openReportCount: reports.length,
-        latestReport: {
-          reasonCategory: latestReport.reasonCategory,
-          description: latestReport.description,
-          reporterName: latestReport.reportedBy.name,
-          createdAt: latestReport.createdAt,
-          routingTarget: latestReport.routingTarget,
-        },
-      };
-    });
-  }, [activeFilter, queueData, reportedExercises, openReportsByExerciseId]);
+  // Zgłoszenia żyją w logu uwag (A1); kolejka niesie ich liczbę w stanie pracy weryfikatorów.
+  const exercises = useMemo(
+    () =>
+      (queueData?.verificationQueuePage.items ?? []).map((exercise) => withOpenReport(exercise)),
+    [queueData]
+  );
 
   const visibleExerciseIds = useMemo(() => exercises.map((exercise) => exercise.id), [exercises]);
   const selection = useVerificationSelection(visibleExerciseIds);
 
   const pageMeta = useMemo(() => {
-    if (activeFilter === 'reported') {
-      return reportedPageMeta;
-    }
     const queuePage = queueData?.verificationQueuePage;
     return {
       totalCount: queuePage?.totalCount ?? 0,
@@ -655,9 +490,9 @@ export default function VerificationPage() {
       hasPreviousPage: queuePage?.hasPreviousPage ?? false,
       hasNextPage: queuePage?.hasNextPage ?? false,
     };
-  }, [activeFilter, reportedPageMeta, queueData, page, pageSize]);
+  }, [queueData, page, pageSize]);
 
-  const isLoading = statsLoading || queueLoading || reportedLoading || pageReportsLoading;
+  const isLoading = statsLoading || queueLoading;
 
   const detailQueryString = useMemo(() => {
     const params = new URLSearchParams();
@@ -668,39 +503,13 @@ export default function VerificationPage() {
     params.set('page', String(pageMeta.page));
     params.set('pageSize', String(pageMeta.pageSize));
     params.set('view', viewMode);
-    // Reported nie jest kolejką backendu, więc nie niesie sortowania (detal i tak wraca do `pending`).
-    if (activeFilter !== 'reported' && assignee !== 'all') params.set('assignee', assignee);
-    return (activeFilter === 'reported' ? params : appendQueueOrderingParams(params, ordering)).toString();
+    if (assignee !== 'all') params.set('assignee', assignee);
+    return appendQueueOrderingParams(params, ordering).toString();
   }, [activeFilter, debouncedSearch, pageMeta.page, pageMeta.pageSize, viewMode, ordering, assignee]);
 
   const handleRefresh = () => {
     refetchStats();
     refetchQueue();
-    getExerciseReportsPage({ status: 'OPEN', page: 1, pageSize: 1 }).then((response) => {
-      setReportedCount(response.totalCount);
-    });
-    if (activeFilter === 'reported') {
-      setReportedLoading(true);
-      getExerciseReportsPage({
-        status: 'OPEN',
-        search: debouncedSearch || undefined,
-        page: pageMeta.page,
-        pageSize: pageMeta.pageSize,
-      })
-        .then((response) => {
-          setReportedPageMeta({
-            totalCount: response.totalCount,
-            page: response.page,
-            pageSize: response.pageSize,
-            totalPages: response.totalPages,
-            hasPreviousPage: response.hasPreviousPage,
-            hasNextPage: response.hasNextPage,
-          });
-        })
-        .finally(() => {
-          setReportedLoading(false);
-        });
-    }
   };
 
   const handleFilterChange = (nextFilter: VerificationStatsFilter) => {
@@ -818,6 +627,7 @@ export default function VerificationPage() {
   const changesCount = stats?.changesRequested || 0;
   const publishedCount = stats?.published || 0;
   const archivedCount = stats?.archivedGlobal || 0;
+  const reportedCount = stats?.reported || 0;
 
   // Check if there are tasks to do (pending or changes) or published/archived to manage
   const hasTasks = pendingCount + changesCount > 0 || publishedCount > 0 || archivedCount > 0 || reportedCount > 0;
@@ -909,37 +719,33 @@ export default function VerificationPage() {
         </div>
       </div>
 
-      {activeFilter !== 'reported' && (
-        <div
-          role="radiogroup"
-          aria-label="Przypisanie"
-          className={segmentedTrackVariants({ className: 'self-start' })}
-          data-testid="verification-assignee-filter"
-        >
-          {ASSIGNEE_OPTIONS.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              role="radio"
-              aria-checked={assignee === option.value}
-              onClick={() => handleAssigneeChange(option.value)}
-              className={segmentedSegmentVariants({ active: assignee === option.value })}
-              data-testid={`verification-assignee-${option.value}`}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-      )}
+      <div
+        role="radiogroup"
+        aria-label="Przypisanie"
+        className={segmentedTrackVariants({ className: 'self-start' })}
+        data-testid="verification-assignee-filter"
+      >
+        {ASSIGNEE_OPTIONS.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            aria-checked={assignee === option.value}
+            onClick={() => handleAssigneeChange(option.value)}
+            className={segmentedSegmentVariants({ active: assignee === option.value })}
+            data-testid={`verification-assignee-${option.value}`}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
 
-      {activeFilter !== 'reported' && (
-        <VerificationQueueOrderingControls
-          ordering={ordering}
-          onChange={handleOrderingChange}
-          dateLabel={queueDateLabel('global', activeFilter)}
-          testIdPrefix="verification"
-        />
-      )}
+      <VerificationQueueOrderingControls
+        ordering={ordering}
+        onChange={handleOrderingChange}
+        dateLabel={queueDateLabel('global', activeFilter)}
+        testIdPrefix="verification"
+      />
 
       <VerificationSelectionToolbar
         selectedCount={selection.selectedCount}
@@ -970,7 +776,7 @@ export default function VerificationPage() {
             </div>
           ))}
         </div>
-      ) : activeFilter !== 'reported' && queueError ? (
+      ) : queueError ? (
         <EmptyState
           icon={ShieldCheck}
           title="Nie udało się pobrać kolejki weryfikacji"

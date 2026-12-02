@@ -100,6 +100,7 @@ function authorLabel(note: ExerciseReviewNote): string {
   if (note.authorRole === 'ASSISTANT') return 'AI';
   if (note.authorRole === 'SYSTEM') return note.authorName || 'System';
   if (note.authorRole === 'AUTHOR') return `Autor${note.authorName ? ` · ${note.authorName}` : ''}`;
+  if (note.kind === 'REPORTED') return `Zgłoszenie${note.authorName ? ` · ${note.authorName}` : ''}`;
   return note.isMine ? 'Ty' : note.authorName || 'Weryfikator';
 }
 
@@ -195,7 +196,11 @@ function NoteBubble({
       <p
         className={cn(
           'whitespace-pre-wrap break-words rounded-[10px] px-2.5 py-1.5 text-[13px] leading-[18px] text-foreground',
-          note.authorRole === 'AUTHOR' ? 'bg-status-success-muted' : 'bg-grouped-tertiary'
+          note.authorRole === 'AUTHOR'
+            ? 'bg-status-success-muted'
+            : note.kind === 'REPORTED'
+              ? 'bg-status-warning-muted'
+              : 'bg-grouped-tertiary'
         )}
       >
         {note.body}

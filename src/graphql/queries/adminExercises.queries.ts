@@ -114,6 +114,9 @@ export const VERIFICATION_QUEUE_ITEM_FRAGMENT = gql`
       assignedToMe
       internalFixStatus
       openNoteCount
+      openReportCount
+      latestReportReasonCategory
+      latestReportBody
     }
     createdBy {
       id
@@ -146,6 +149,7 @@ export const GET_VERIFICATION_STATS_QUERY = gql`
       approved
       published
       archivedGlobal
+      reported
       total
     }
   }

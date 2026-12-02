@@ -10,8 +10,10 @@ export type ExerciseReviewNoteKind =
   | 'REJECTED'
   | 'ARCHIVED'
   | 'REOPENED'
-  | 'CONTENT_CHANGED';
-export type ExerciseReviewNoteAuthorRole = 'REVIEWER' | 'AUTHOR' | 'ASSISTANT' | 'SYSTEM';
+  | 'CONTENT_CHANGED'
+  /** Zgłoszenie ćwiczenia z katalogu przez fizjoterapeutę (A1); treść to opis zgłoszenia. */
+  | 'REPORTED';
+export type ExerciseReviewNoteAuthorRole = 'REVIEWER' | 'AUTHOR' | 'ASSISTANT' | 'SYSTEM' | 'REPORTER';
 export type ExerciseReviewNotesTarget = 'INTERNAL_FIXES' | 'AUTHOR';
 /** Od najwęższego: każdy poziom widzi swój zakres i szersze; zmienić wolno tylko na węższy. */
 export type ExerciseReviewNoteVisibility = 'FIZIYO_ADMINS' | 'ORG_REVIEWERS' | 'AUTHOR' | 'THERAPIST';
@@ -34,6 +36,8 @@ export interface ExerciseReviewNote {
   canChangeVisibility: boolean;
   changedFields: string[];
   sentNoteCount: number | null;
+  /** Kod powodu przy REPORTED (np. WRONG_MEDIA); null w innych wpisach. */
+  reportReasonCategory?: string | null;
 }
 
 export interface ExerciseReviewLogAccess {

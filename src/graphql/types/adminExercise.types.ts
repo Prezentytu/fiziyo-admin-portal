@@ -2,7 +2,6 @@
  * Types for Admin Exercise Verification Module (Centrum Weryfikacji)
  * Used by ContentManager and SiteSuperAdmin roles
  */
-import type { ExerciseReportReasonCategory } from '@/types/exercise-report.types';
 import type { ExerciseEnrichmentData } from './exerciseEnrichment.types';
 
 // ============================================
@@ -61,6 +60,8 @@ export interface VerificationStats {
   approved: number;
   published: number;
   archivedGlobal: number; // ARCHIVED_GLOBAL count
+  /** Ćwiczenia katalogu z otwartym zgłoszeniem; liczone też w swoim statusie, poza `total`. */
+  reported?: number;
   total: number;
 }
 
@@ -88,6 +89,11 @@ export interface ExerciseReviewWorkflow {
   assignedToMe: boolean;
   internalFixStatus: InternalFixStatus;
   openNoteCount: number;
+  /** Otwarte zgłoszenia od fizjoterapeutów (wpisy REPORTED po ostatnich poprawkach albo odesłaniu). */
+  openReportCount?: number;
+  /** Powód i opis ostatniego otwartego zgłoszenia (kod jak w dialogu, np. WRONG_MEDIA). */
+  latestReportReasonCategory?: string | null;
+  latestReportBody?: string | null;
 }
 
 export interface AdminExercise {
@@ -167,11 +173,12 @@ export interface AdminExercise {
   hasOpenReport?: boolean;
   openReportCount?: number;
   latestReport?: {
-    reasonCategory: ExerciseReportReasonCategory;
+    /** Kod powodu z backendu (np. WRONG_MEDIA). */
+    reasonCategory: string;
     description: string;
     reporterName?: string;
-    createdAt: string;
-    routingTarget: 'PENDING_REVIEW' | 'PENDING_ORG_REVIEW' | 'UPDATE_PENDING';
+    createdAt?: string;
+    routingTarget?: 'PENDING_REVIEW' | 'PENDING_ORG_REVIEW' | 'UPDATE_PENDING';
   };
 }
 

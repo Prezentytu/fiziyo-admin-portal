@@ -25,7 +25,6 @@ import { ORG_VERIFICATION_REFETCH_QUERIES } from '@/hooks/useOrganizationVerific
 import { useSystemRole } from '@/hooks/useSystemRole';
 import { useVerificationHotkeys } from '@/hooks/useVerificationHotkeys';
 import { aiService } from '@/services/aiService';
-import { resolveExerciseReports } from '@/services/exerciseReportService';
 
 import {
   APPROVE_EXERCISE_MUTATION,
@@ -38,7 +37,10 @@ import {
   DELETE_EXERCISE_IMAGE_MUTATION,
 } from '@/graphql/mutations/exercises.mutations';
 import { GET_VERIFICATION_STATS_QUERY } from '@/graphql/queries/adminExercises.queries';
-import { SEND_EXERCISE_REVIEW_NOTES_MUTATION } from '@/graphql/mutations/exerciseReviewNotes.mutations';
+import {
+  COMPLETE_INTERNAL_EXERCISE_FIXES_MUTATION,
+  SEND_EXERCISE_REVIEW_NOTES_MUTATION,
+} from '@/graphql/mutations/exerciseReviewNotes.mutations';
 import {
   GET_EXERCISE_REVIEW_LOG_ACCESS_QUERY,
   GET_EXERCISE_REVIEW_NOTES_QUERY,
@@ -59,7 +61,7 @@ import type {
   RejectExerciseResponse,
 } from '@/graphql/types/adminExercise.types';
 import type { ExerciseEnrichmentData, ExerciseEnrichmentPatientV3 } from '@/graphql/types/exerciseEnrichment.types';
-import type { ExerciseReport, ExerciseReportReasonCategory } from '@/types/exercise-report.types';
+import type { ExerciseReportReasonCategory } from '@/types/exercise-report.types';
 
 import { DecisionStage, type DecisionRow } from './stages/DecisionStage';
 import { DuplicateDialog, type DuplicateTarget } from './stages/DuplicateDialog';
@@ -129,7 +131,7 @@ import {
   type VerificationStageKey,
 } from './utils/verificationStages';
 import { ReviewNotesPanel, reviewLogVariables } from './ReviewNotesPanel';
-import { unsentAuthorNotes, unsentReviewNotes } from './utils/reviewNotes';
+import { openReportsFromLog, unsentAuthorNotes, unsentReviewNotes } from './utils/reviewNotes';
 
 const PRIMARY_LABELS: Record<VerificationStageKey, string> = {
   material: 'Materiał gotowy, dalej',
@@ -149,6 +151,10 @@ const REPORT_STAGE: Record<ExerciseReportReasonCategory, VerificationStageKey> =
   OTHER: 'parameters',
 };
 
+function reportStageFor(reasonCategory: string | null | undefined): VerificationStageKey {
+  return REPORT_STAGE[reasonCategory as ExerciseReportReasonCategory] ?? 'parameters';
+}
+
 /**
  * Organization track (clinic queue and backoffice cross-org moderation): the page owns the mutations,
  * the workspace owns stages, notes and navigation after the decision.
@@ -165,7 +171,6 @@ interface VerificationWorkspaceProps {
   queuePosition: number | null;
   queueTotal: number;
   nextExerciseId: string | null;
-  openReports?: ExerciseReport[];
   listUrl: string;
   buildDetailUrl: (exerciseId: string) => string;
   reloadImages: () => Promise<string[]>;
@@ -185,8 +190,6 @@ interface VerificationWorkspaceProps {
   organizationId?: string | null;
   'data-testid'?: string;
 }
-
-const NO_REPORTS: ExerciseReport[] = [];
 
 /** Pending edits did not reach the database, so the action that needed them was stopped. */
 class UnsavedChangesError extends Error {
@@ -242,7 +245,6 @@ export function VerificationWorkspace({
   queuePosition,
   queueTotal,
   nextExerciseId,
-  openReports = NO_REPORTS,
   listUrl,
   buildDetailUrl,
   reloadImages,
@@ -561,11 +563,12 @@ export function VerificationWorkspace({
     [initialSnapshot, core, photos.length, enrichment, contentVersion, replacedPhotoCount]
   );
 
-  const latestReport = useMemo(
-    () =>
-      openReports.length === 0 ? null : [...openReports].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0],
-    [openReports]
+  // Zgłoszenia od fizjoterapeutów żyją w logu uwag (A1): otwarte to wpisy REPORTED po ostatnich poprawkach.
+  const openReports = useMemo(
+    () => openReportsFromLog(reviewLogData?.exerciseReviewNotes ?? []),
+    [reviewLogData]
   );
+  const latestReport = openReports[0] ?? null;
 
   // ============================================
   // NAVIGATION
@@ -582,17 +585,15 @@ export function VerificationWorkspace({
     router.push(nextExerciseId ? buildDetailUrl(nextExerciseId) : listUrl);
   }, [buildDetailUrl, listUrl, nextExerciseId, router]);
 
-  const resolveReports = useCallback(
-    async (note: string) => {
-      if (!user?.id || openReports.length === 0) return;
-      await resolveExerciseReports({
-        exerciseId: exercise.id,
-        resolvedByUserId: user.id,
-        resolutionNote: note,
-      }).catch(() => undefined);
-    },
-    [exercise.id, openReports.length, user?.id]
-  );
+  // Decyzja w weryfikacji załatwia zgłoszenia: zamknięcie poprawek wewnętrznych dopisuje linię, po której
+  // wpisy REPORTED przestają być otwarte (ta sama reguła w backendzie i w `openReportsFromLog`).
+  const [completeInternalFixes] = useMutation(COMPLETE_INTERNAL_EXERCISE_FIXES_MUTATION, {
+    refetchQueries: [{ query: GET_VERIFICATION_STATS_QUERY }],
+  });
+  const resolveReports = useCallback(async () => {
+    if (openReports.length === 0) return;
+    await completeInternalFixes({ variables: { exerciseId: exercise.id } }).catch(() => undefined);
+  }, [completeInternalFixes, exercise.id, openReports.length]);
 
   // ============================================
   // HANDLERS: parameters
@@ -857,7 +858,7 @@ export function VerificationWorkspace({
       await flushBeforeDecision();
       await approveExercise({ variables: { exerciseId: exercise.id, reviewNotes: null } });
       toast.success('Zweryfikowane i opublikowane w Katalogu FiziYo');
-      void resolveReports('Poprawione i opublikowane w weryfikacji');
+      void resolveReports();
       leaveToNext();
     } catch (error) {
       console.error('Błąd zatwierdzania:', error);
@@ -928,7 +929,7 @@ export function VerificationWorkspace({
           return;
         }
         toast.success('Wycofano zgłoszenie do FiziYo jako duplikat');
-        void resolveReports(notes);
+        void resolveReports();
         setIsDuplicateOpen(false);
         leaveToNext();
       } catch (error) {
@@ -1094,7 +1095,7 @@ export function VerificationWorkspace({
     },
   ];
 
-  const reportStage = latestReport ? REPORT_STAGE[latestReport.reasonCategory] : null;
+  const reportStage = latestReport ? reportStageFor(latestReport.reportReasonCategory) : null;
   const previousNotes = isOrganization ? exercise.orgReviewNotes : exercise.adminReviewNotes;
   const isBusy = isLeaving || approving || rejecting || Boolean(organizationDecision?.isBusy);
 
@@ -1223,8 +1224,7 @@ export function VerificationWorkspace({
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-[15px] font-semibold text-foreground">
-              Zgłoszenie od {latestReport.reportedBy.name ?? latestReport.reportedBy.email}: „{latestReport.description}
-              ”
+              Zgłoszenie od {latestReport.authorName || 'fizjoterapeuty'}: „{latestReport.body}”
             </p>
             <p className="text-[13px] text-label-secondary">
               {openReports.length > 1 ? `Otwarte zgłoszenia: ${openReports.length}. ` : ''}

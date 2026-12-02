@@ -7,8 +7,6 @@ export type ExerciseReportReasonCategory =
   | 'NEEDS_IMPROVEMENT'
   | 'OTHER';
 
-export type ExerciseReportStatus = 'OPEN' | 'RESOLVED';
-
 export type ExerciseReportRoutingTarget = 'PENDING_REVIEW' | 'PENDING_ORG_REVIEW' | 'UPDATE_PENDING';
 
 export interface ExerciseReportAuthor {
@@ -40,11 +38,10 @@ export interface CreateExerciseReportInput {
   reasonCategory: ExerciseReportReasonCategory;
   description: string;
   attachments?: ExerciseReportAttachment[];
-  reportedBy: ExerciseReportAuthor;
 }
 
-export interface ExerciseReport {
-  id: string;
+/** Treść powiadomienia na Discordzie; zgłoszenie samo w sobie żyje w logu uwag backendu (A1). */
+export interface ExerciseReportNotification {
   exerciseId: string;
   exerciseName: string;
   exerciseScope?: string;
@@ -53,30 +50,13 @@ export interface ExerciseReport {
   reasonCategory: ExerciseReportReasonCategory;
   description: string;
   attachments: ExerciseReportAttachment[];
-  status: ExerciseReportStatus;
   routingTarget: ExerciseReportRoutingTarget;
   reportedBy: ExerciseReportAuthor;
   createdAt: string;
-  resolvedAt?: string;
-  resolvedByUserId?: string;
-  resolutionNote?: string;
-}
-
-export interface ExerciseReportPage {
-  reports: ExerciseReport[];
-  totalCount: number;
-  page: number;
-  pageSize: number;
-  totalPages: number;
-  hasPreviousPage: boolean;
-  hasNextPage: boolean;
 }
 
 export interface ExerciseReportApiResponse {
   success: boolean;
   message?: string;
-  report?: ExerciseReport;
-  reports?: ExerciseReport[];
-  page?: ExerciseReportPage;
   error?: string;
 }
