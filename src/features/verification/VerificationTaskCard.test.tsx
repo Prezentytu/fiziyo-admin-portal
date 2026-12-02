@@ -1,9 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { VerificationTaskCard, formatVideoCount } from './VerificationTaskCard';
+import { resetVimeoPosterCache } from '@/hooks/useVimeoPosterUrl';
 import type { AdminExercise } from '@/graphql/types/adminExercise.types';
 
 vi.mock('next/link', () => ({
@@ -84,6 +85,23 @@ describe('VerificationTaskCard', () => {
       'https://img.youtube.com/vi/7rnlAVhAK-8/hqdefault.jpg'
     );
     expect(screen.getByText('Brak obrazu')).toBeInTheDocument();
+  });
+
+  it('bez zdjęcia pokazuje klatkę z filmu Vimeo pobraną przez oEmbed', async () => {
+    resetVimeoPosterCache();
+    const poster = 'https://i.vimeocdn.com/video/2218642626-abc-d_640?region=us';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ thumbnail_url: poster }) } as Response)
+    );
+
+    try {
+      render(<VerificationTaskCard exercise={{ ...baseExercise, videoUrl: 'https://vimeo.com/1240770958' }} />);
+
+      await waitFor(() => expect(screen.getByAltText(baseExercise.name)).toHaveAttribute('src', poster));
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('zdjęcie ćwiczenia ma pierwszeństwo przed klatką z YouTube', () => {

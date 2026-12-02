@@ -34,6 +34,7 @@ import { ImagePlaceholder } from '@/components/shared/ImagePlaceholder';
 import { ImageLightbox } from '@/components/shared/ImageLightbox';
 import { getMediaUrl } from '@/utils/mediaUrl';
 import { getExerciseCardPreview } from './utils/exerciseCardPreview';
+import { useVimeoPosterUrl } from '@/hooks/useVimeoPosterUrl';
 import { EXERCISE_FIELD_METADATA, HIDE_EXERCISE_TAGS } from '@/components/shared/exercise';
 import { verificationCopy } from '@/features/verification/verificationCopy';
 import { exerciseStatusBadgeVariant } from './utils/exerciseStatusBadgeVariant';
@@ -205,7 +206,10 @@ export function ExerciseCard({
     action();
   }, []);
 
-  const { imageUrl, hasVideoWithoutFrame } = getExerciseCardPreview(exercise);
+  const cardPreview = getExerciseCardPreview(exercise);
+  const vimeoPosterUrl = useVimeoPosterUrl(exercise.videoUrl, cardPreview.hasVideoWithoutFrame);
+  const imageUrl = cardPreview.imageUrl ?? vimeoPosterUrl;
+  const hasVideoWithoutFrame = cardPreview.hasVideoWithoutFrame && !vimeoPosterUrl;
   const placeholderType = hasVideoWithoutFrame ? 'video' : 'exercise';
 
   // Collect all images for gallery
