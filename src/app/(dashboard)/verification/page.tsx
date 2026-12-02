@@ -80,6 +80,7 @@ import type {
 import { formatBatchArchiveSummary, runBatchArchive } from '@/features/verification/utils/batchArchive';
 import { useVerificationSelection } from '@/features/verification/utils/verificationSelection';
 import { formatRelativeTime } from '@/utils/dateUtils';
+import { reportReasonLabel } from '@/features/exercises/utils/reportExerciseSchema';
 import { PageSheet } from '@/components/shared/page';
 
 type GlobalVerificationFilter = 'pending' | 'internal' | 'changes' | 'published' | 'archived' | 'reported';
@@ -193,7 +194,7 @@ function VerificationTaskRow({
                 className="mt-1 text-[11px] text-status-warning line-clamp-1"
                 data-testid={`verification-row-${exercise.id}-report-context`}
               >
-                {exercise.latestReport.reasonCategory}: {exercise.latestReport.description}
+                {reportReasonLabel(exercise.latestReport.reasonCategory)}: {exercise.latestReport.description}
               </p>
             )}
           </div>
