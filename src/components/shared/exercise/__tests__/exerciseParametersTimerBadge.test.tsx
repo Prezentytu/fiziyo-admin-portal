@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ExerciseParametersFields } from '../ExerciseParametersFields';
@@ -39,7 +39,49 @@ describe('ExerciseParametersFields timer badge', () => {
     expect(screen.getByTestId('exercise-param-mode-indicator')).toHaveTextContent('Timer w aplikacji');
     expect(screen.getByTestId('exercise-param-mode-indicator')).toHaveAttribute(
       'aria-label',
-      fieldHelpToText(getTimerModeDescription(true))
+      fieldHelpToText(getTimerModeDescription('timed'))
     );
+  });
+
+  describe('ćwiczenie na powtórzenia (T-0096)', () => {
+    it('przy pustym czasie pokazuje „Czas nie ustawiony” i dwa świadome wybory', () => {
+      const onChange = vi.fn();
+      render(<ExerciseParametersFields exerciseType="reps" surface="mapping" values={BASE_VALUES} onChange={onChange} />);
+
+      expect(screen.getByTestId('exercise-param-mode-indicator')).toHaveTextContent('Czas nie ustawiony');
+      fireEvent.click(screen.getByTestId('exercise-param-rep-time-set-default'));
+      expect(onChange).toHaveBeenLastCalledWith({ executionTime: 3 });
+      fireEvent.click(screen.getByTestId('exercise-param-rep-time-manual'));
+      expect(onChange).toHaveBeenLastCalledWith({ executionTime: 0 });
+    });
+
+    it('jawne 0 to „Pacjent liczy sam”, bez ostrzeżenia', () => {
+      render(
+        <ExerciseParametersFields
+          exerciseType="reps"
+          surface="mapping"
+          values={{ ...BASE_VALUES, executionTime: 0 }}
+          onChange={vi.fn()}
+        />
+      );
+
+      expect(screen.getByTestId('exercise-param-mode-indicator')).toHaveTextContent('Pacjent liczy sam');
+      expect(screen.queryByTestId('exercise-param-rep-time-unset')).not.toBeInTheDocument();
+    });
+
+    it('puste pole pozycji z czasem w katalogu nie ostrzega', () => {
+      render(
+        <ExerciseParametersFields
+          exerciseType="reps"
+          surface="mapping"
+          values={BASE_VALUES}
+          inheritedValues={{ executionTime: 4 }}
+          onChange={vi.fn()}
+        />
+      );
+
+      expect(screen.getByTestId('exercise-param-mode-indicator')).toHaveTextContent('Timer w aplikacji');
+      expect(screen.queryByTestId('exercise-param-rep-time-unset')).not.toBeInTheDocument();
+    });
   });
 });

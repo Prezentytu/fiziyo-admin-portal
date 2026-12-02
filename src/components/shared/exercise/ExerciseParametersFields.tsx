@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { DirtyDot } from '@/components/shared/enrichment/DirtyDot';
 import { FieldHelpContent, FieldHelpTooltip } from '@/components/shared/FieldHelpTooltip';
 import { cn } from '@/lib/utils';
@@ -29,7 +30,13 @@ import {
 } from './fieldContract';
 import { parseNumberFieldDraft } from './numberFieldDraft';
 import { applyTextSuggestion, isTextSuggestionActive, suggestionTestIdSlug } from './textSuggestions';
-import { getTimerModeDescription, getTimerModeLabel } from './timerModeCopy';
+import {
+  getTimerModeDescription,
+  getTimerModeLabel,
+  resolveTimerBadgeMode,
+  resolveTimerMode,
+  SUGGESTED_REP_SECONDS,
+} from './timerModeCopy';
 import {
   describeSideOption,
   getExerciseSideHelp,
@@ -558,7 +565,10 @@ export function ExerciseParametersFields({
   const contentSection = sections.find((section) => section.id === 'content');
   const advancedSections = sections.filter((section) => section.advanced);
 
-  const isTimeBased = (values.executionTime ?? 0) > 0;
+  const timerMode = resolveTimerMode(values.executionTime, inheritedValues?.executionTime);
+  const isTimeBased = timerMode === 'timed';
+  const badgeMode = resolveTimerBadgeMode(timerMode, exerciseType);
+  const showRepTimeChoice = exerciseType === 'reps' && timerMode === 'unset' && !disabled;
   const timeUnknown = versionPending && values.side?.toLowerCase() === 'alternating';
 
   const computedTimes = computeExerciseTimeLabels(values, {
@@ -829,22 +839,57 @@ export function ExerciseParametersFields({
                   <span
                     className={cn(
                       'inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide transition-colors',
-                      isTimeBased ? 'bg-primary/15 text-primary' : 'bg-surface-light/60 text-muted-foreground'
+                      isTimeBased && 'bg-primary/15 text-primary',
+                      (badgeMode === 'manual' || badgeMode === 'off') && 'bg-surface-light/60 text-muted-foreground',
+                      badgeMode === 'unset' && 'bg-status-warning-muted text-status-warning'
                     )}
                     data-testid={structuralId('mode-indicator')}
-                    aria-label={fieldHelpToText(getTimerModeDescription(isTimeBased))}
+                    aria-label={fieldHelpToText(getTimerModeDescription(badgeMode))}
                   >
-                    {getTimerModeLabel(isTimeBased)}
+                    {getTimerModeLabel(badgeMode)}
                   </span>
                 </TooltipTrigger>
                 <TooltipContent side="top" align="end" className="max-w-[18rem] px-3 py-2">
-                  <FieldHelpContent help={getTimerModeDescription(isTimeBased)} />
+                  <FieldHelpContent help={getTimerModeDescription(badgeMode)} />
                 </TooltipContent>
               </Tooltip>
             </div>
             <div className="grid grid-cols-1 gap-3 @[460px]:grid-cols-2">
               {basicSection.fields.map((field) => renderEditableField(field))}
             </div>
+
+            {showRepTimeChoice ? (
+              <div
+                className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-status-warning/30 bg-status-warning-muted px-3 py-2"
+                data-testid={structuralId('rep-time-unset')}
+              >
+                <p className="text-[11px] leading-snug text-status-warning">
+                  Czas powtórzenia nie jest ustawiony, więc pacjent będzie liczył sam. Wybierz świadomie.
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-xs"
+                    onClick={() => onChange({ executionTime: SUGGESTED_REP_SECONDS })}
+                    data-testid={structuralId('rep-time-set-default')}
+                  >
+                    Ustaw {SUGGESTED_REP_SECONDS} s
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 text-xs"
+                    onClick={() => onChange({ executionTime: 0 })}
+                    data-testid={structuralId('rep-time-manual')}
+                  >
+                    Pacjent liczy sam
+                  </Button>
+                </div>
+              </div>
+            ) : null}
 
             <div className="mt-3">
               <ExerciseComputedTime times={computedTimes} testIdPrefix={structuralTestIdPrefix} />

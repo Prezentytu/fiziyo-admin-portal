@@ -116,6 +116,8 @@ function toMappingDose(
   catalog?: CatalogZeroableDose
 ): number | null {
   if (value !== 0) return toNullableNumber(value);
+  // 0 w czasie powtórzenia to jawne „Pacjent liczy sam”; puste pole kreator wysyła jako brak wartości (T-0096).
+  if (field === 'executionTime') return 0;
   const catalogValue = catalog?.[field];
   if (catalogValue == null) return field === 'restSets' && catalog ? 0 : null;
   return catalogValue > 0 ? 0 : null;

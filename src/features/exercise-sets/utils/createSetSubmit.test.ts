@@ -136,7 +136,20 @@ describe('createSetSubmit', () => {
         duration: null,
         restReps: null,
         preparationTime: null,
-        executionTime: null,
+      });
+    });
+
+    describe('czas powtórzenia (T-0096)', () => {
+      const catalog = { executionTime: null };
+
+      it('0 to „Pacjent liczy sam” i zostaje zerem także bez czasu w katalogu', () => {
+        const vars = buildAddExerciseToSetVariables('set-1', 0, { exerciseId: 'ex-1', executionTime: 0, catalog });
+        expect(vars.executionTime).toBe(0);
+      });
+
+      it('puste pole zostaje nieustawione', () => {
+        const vars = buildAddExerciseToSetVariables('set-1', 0, { exerciseId: 'ex-1', executionTime: undefined, catalog });
+        expect(vars.executionTime).toBeNull();
       });
     });
 
@@ -151,7 +164,7 @@ describe('createSetSubmit', () => {
         restSets: null,
         restReps: null,
         preparationTime: null,
-        executionTime: null,
+        executionTime: 0,
       });
     });
   });

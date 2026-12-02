@@ -170,7 +170,8 @@ function EditExerciseInSetDialogContent({
       draft.sets !== initialData.sets ||
       draft.reps !== initialData.reps ||
       (draft.duration ?? 0) !== (initialData.duration ?? 0) ||
-      (draft.executionTime ?? 0) !== (initialData.executionTime ?? 0) ||
+      // 0 = „Pacjent liczy sam”, puste = nie ustawiono: to dwa różne stany (T-0096).
+      (draft.executionTime ?? null) !== (initialData.executionTime ?? null) ||
       (draft.restSets ?? 0) !== (initialData.restSets ?? 0) ||
       (draft.restReps ?? 0) !== (initialData.restReps ?? 0) ||
       (draft.preparationTime ?? 0) !== (initialData.preparationTime ?? 0) ||

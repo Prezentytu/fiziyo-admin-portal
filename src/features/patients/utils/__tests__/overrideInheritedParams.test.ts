@@ -43,4 +43,11 @@ describe('resolveOverrideInheritedParams', () => {
     expect(buildOverrideDelta(inherited, { restSets: 60 }).restSets).toBeUndefined();
     expect(buildOverrideDelta(inherited, { restSets: 0 }).restSets).toBe(0);
   });
+
+  it('zapis: „Pacjent liczy sam” przy pustym czasie powtórzenia tworzy nadpisanie 0 (T-0096)', () => {
+    const inherited = resolveOverrideInheritedParams(mappingWithoutColumns);
+    expect(inherited.executionTime).toBeNull();
+    expect(buildOverrideDelta(inherited, { executionTime: 0 }).executionTime).toBe(0);
+    expect(buildOverrideDelta(inherited, { executionTime: null }).executionTime).toBeUndefined();
+  });
 });

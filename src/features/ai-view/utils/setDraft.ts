@@ -31,7 +31,8 @@ export interface DraftItem {
   sets: number;
   reps: number;
   duration: number;
-  executionTime: number;
+  /** Brak = nie ustawiono (dziedziczy); `0` = „Pacjent liczy sam” (T-0096). */
+  executionTime?: number;
   restSets: number;
   restReps: number;
   preparationTime: number;
@@ -172,11 +173,11 @@ export function draftItemFromMapping(
     ? draftItemFromExercise(resolvedExercise)
     : // Bez rekordu katalogu jego wartości są nieznane: nie zakładamy 'both' (podwaja czas, SPEC-068 K5).
       { ...draftItemFromExercise({ id: mapping.exerciseId }), side: undefined, catalog: undefined };
-  const executionTime = mapping.executionTime ?? base.executionTime;
+  const executionTime = mapping.executionTime ?? base.executionTime ?? undefined;
   const duration =
     mapping.duration !== undefined && mapping.duration !== null
       ? mapping.duration
-      : executionTime > 0
+      : (executionTime ?? 0) > 0
         ? 0
         : base.duration;
   return {
@@ -228,7 +229,7 @@ export function draftItemFromAssignmentMapping(
   const rawDuration = assignment?.assignedDuration ?? effective.duration;
   const executionTime =
     assignment?.assignedExecutionTime ??
-    (assignment?.assignedDuration != null && effective.isTimeBased ? 0 : (effective.executionTime ?? 0));
+    (assignment?.assignedDuration != null && effective.isTimeBased ? 0 : (effective.executionTime ?? undefined));
   const duration = rawDuration !== undefined && rawDuration !== null ? rawDuration : 0;
   return {
     exerciseId: mapping.exerciseId,
@@ -296,10 +297,10 @@ export function catalogFrequencyQuestion(rhythm?: PlanRhythm): string {
 
 /** "3 × 10 · 5 s powtórzenie" or "3 × 30 s" when a series is held for a time. */
 export function formatDraftParams(item: DraftItem): string {
-  const heldSeconds = item.duration > 0 ? item.duration : item.executionTime;
+  const heldSeconds = item.duration > 0 ? item.duration : (item.executionTime ?? 0);
   const isHeld = item.reps <= 1 && heldSeconds > 0;
   const series = isHeld ? `${item.sets} × ${heldSeconds} s` : `${item.sets} × ${item.reps}`;
-  const repetition = item.executionTime > 0 && !isHeld ? ` · ${item.executionTime} s powtórzenie` : '';
+  const repetition = (item.executionTime ?? 0) > 0 && !isHeld ? ` · ${item.executionTime} s powtórzenie` : '';
   const rest = item.restSets > 0 ? ` · przerwa ${item.restSets} s` : '';
   return `${series}${repetition}${rest}`;
 }
@@ -466,7 +467,7 @@ export interface SetDraftReturn {
 export function itemsToDoses(items: readonly DraftItem[]): Record<string, DraftDose> {
   return Object.fromEntries(
     items.map((item) => {
-      const held = item.reps <= 1 && item.executionTime > 0;
+      const held = item.reps <= 1 && (item.executionTime ?? 0) > 0;
       return [
         item.exerciseId,
         held ? { sets: item.sets, duration: item.executionTime } : { sets: item.sets, reps: item.reps },

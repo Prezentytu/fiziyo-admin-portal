@@ -221,7 +221,8 @@ const FIELD_METADATA_WITHOUT_TOOLTIP: Record<ExerciseFieldKey, Omit<ExerciseFiel
       summary: 'Ile sekund trwa jedno powtórzenie.',
       points: [
         { term: 'Wpisane sekundy', text: 'aplikacja pacjenta odlicza czas każdego powtórzenia.' },
-        { term: 'Puste pole', text: 'pacjent ćwiczy we własnym tempie, bez odliczania.' },
+        { term: '0', text: '„Pacjent liczy sam”: świadomie bez odliczania, pacjent stuka po każdym powtórzeniu.' },
+        { term: 'Puste pole', text: 'nie ustawiono: pacjent też liczy sam, ale lepiej wybrać to świadomie.' },
       ],
       example: 'utrzymanie pozycji przez 30 s – wpisz 30.',
     },
