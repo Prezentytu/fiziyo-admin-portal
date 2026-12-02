@@ -18,6 +18,7 @@ import { isVimeoUrl, isYouTubeUrl } from '@/utils/videoEmbed';
 import { HIDE_EXERCISE_TAGS } from '@/components/shared/exercise';
 import type { AdminExercise } from '@/graphql/types/adminExercise.types';
 import { formatRelativeTime } from '@/utils/dateUtils';
+import { reportReasonLabel } from '@/features/exercises/utils/reportExerciseSchema';
 import { getVerificationStatusBadge, type VerificationTrack } from '@/features/verification/utils/statusBadge';
 import { ReviewWorkflowBadges, hasReviewWorkflowBadges } from '@/features/verification/ReviewWorkflowBadges';
 
@@ -273,7 +274,7 @@ export function VerificationTaskCard({
                   className="rounded-md border border-status-warning/20 bg-status-warning-muted px-2 py-1 text-[11px] text-status-warning line-clamp-2"
                   data-testid={`verification-card-${exercise.id}-report-context`}
                 >
-                  {exercise.latestReport.reasonCategory}: {exercise.latestReport.description.slice(0, 72)}
+                  {reportReasonLabel(exercise.latestReport.reasonCategory)}: {exercise.latestReport.description.slice(0, 72)}
                 </div>
               )}
 

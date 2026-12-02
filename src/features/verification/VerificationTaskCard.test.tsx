@@ -36,7 +36,23 @@ describe('VerificationTaskCard', () => {
     render(<VerificationTaskCard exercise={baseExercise} />);
 
     expect(screen.getByTestId('verification-card-exercise-1-reported-badge')).toHaveTextContent('Zgłoszenia (3)');
-    expect(screen.getByTestId('verification-card-exercise-1-report-context')).toBeInTheDocument();
+    expect(screen.getByTestId('verification-card-exercise-1-report-context')).toHaveTextContent(
+      'Ryzyko kliniczne: Opis wymaga doprecyzowania toru ruchu.'
+    );
+  });
+
+  it('nie pokazuje surowego kodu powodu zgłoszenia, także nieznanego', () => {
+    const { rerender } = render(<VerificationTaskCard exercise={baseExercise} />);
+    expect(screen.getByTestId('verification-card-exercise-1-report-context')).not.toHaveTextContent('CLINICAL_RISK');
+
+    rerender(
+      <VerificationTaskCard
+        exercise={{ ...baseExercise, latestReport: { ...baseExercise.latestReport!, reasonCategory: 'NEW_BACKEND_CODE' } }}
+      />
+    );
+    expect(screen.getByTestId('verification-card-exercise-1-report-context')).toHaveTextContent(
+      'Zgłoszenie: Opis wymaga doprecyzowania toru ruchu.'
+    );
   });
 
   it('obsługuje zaznaczenie bez otwierania detalu ćwiczenia', async () => {

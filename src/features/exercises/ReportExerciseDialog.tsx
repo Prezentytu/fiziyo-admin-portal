@@ -17,18 +17,14 @@ import { FileUpload } from '@/components/shared/FileUpload';
 import { notifyExerciseReport } from '@/services/exerciseReportService';
 import { REPORT_EXERCISE_MUTATION } from '@/graphql/mutations/exerciseReviewNotes.mutations';
 import type { Exercise } from './ExerciseCard';
-import { reportExerciseSchema, type ReportExerciseFormValues } from './utils/reportExerciseSchema';
-import type { ExerciseReportReasonCategory } from '@/types/exercise-report.types';
+import {
+  REPORT_REASON_CATEGORIES,
+  REPORT_REASON_LABELS,
+  reportExerciseSchema,
+  type ReportExerciseFormValues,
+} from './utils/reportExerciseSchema';
 
-const reasonOptions: Array<{ value: ExerciseReportReasonCategory; label: string }> = [
-  { value: 'WRONG_DESCRIPTION', label: 'Błędny opis' },
-  { value: 'WRONG_MEDIA', label: 'Błędne lub słabe media' },
-  { value: 'CLINICAL_RISK', label: 'Ryzyko kliniczne' },
-  { value: 'DUPLICATE', label: 'Duplikat ćwiczenia' },
-  { value: 'OUTDATED_CONTENT', label: 'Treść nieaktualna' },
-  { value: 'NEEDS_IMPROVEMENT', label: 'Ćwiczenie do usprawnienia' },
-  { value: 'OTHER', label: 'Inny problem' },
-];
+const reasonOptions = REPORT_REASON_CATEGORIES.map((value) => ({ value, label: REPORT_REASON_LABELS[value] }));
 
 interface ReportExerciseDialogProps {
   open: boolean;
