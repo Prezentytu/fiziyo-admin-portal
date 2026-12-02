@@ -36,7 +36,11 @@ import {
   UPLOAD_EXERCISE_IMAGE_MUTATION,
   DELETE_EXERCISE_IMAGE_MUTATION,
 } from '@/graphql/mutations/exercises.mutations';
-import { GET_VERIFICATION_STATS_QUERY } from '@/graphql/queries/adminExercises.queries';
+import {
+  GET_VERIFICATION_QUEUE_NAVIGATOR_QUERY,
+  GET_VERIFICATION_QUEUE_PAGE_QUERY,
+  GET_VERIFICATION_STATS_QUERY,
+} from '@/graphql/queries/adminExercises.queries';
 import {
   COMPLETE_INTERNAL_EXERCISE_FIXES_MUTATION,
   SEND_EXERCISE_REVIEW_NOTES_MUTATION,
@@ -585,14 +589,31 @@ export function VerificationWorkspace({
     router.push(nextExerciseId ? buildDetailUrl(nextExerciseId) : listUrl);
   }, [buildDetailUrl, listUrl, nextExerciseId, router]);
 
-  // Decyzja w weryfikacji załatwia zgłoszenia: zamknięcie poprawek wewnętrznych dopisuje linię, po której
-  // wpisy REPORTED przestają być otwarte (ta sama reguła w backendzie i w `openReportsFromLog`).
-  const [completeInternalFixes] = useMutation(COMPLETE_INTERNAL_EXERCISE_FIXES_MUTATION, {
-    refetchQueries: [{ query: GET_VERIFICATION_STATS_QUERY }],
-  });
-  const resolveReports = useCallback(async () => {
+  // Zamknięcie poprawek wewnętrznych dopisuje linię, po której wpisy REPORTED przestają być otwarte (ta sama
+  // reguła w backendzie i w `openReportsFromLog`). Zamyka je decyzja w weryfikacji albo jawna akcja w banerze,
+  // bo zgłoszone ćwiczenie jest zwykle już opublikowane i nie ma dla niego decyzji.
+  const [completeInternalFixes, { loading: resolvingReports }] = useMutation(
+    COMPLETE_INTERNAL_EXERCISE_FIXES_MUTATION,
+    {
+      refetchQueries: [
+        { query: GET_VERIFICATION_STATS_QUERY },
+        { query: GET_EXERCISE_REVIEW_NOTES_QUERY, variables: reviewLogQueryVariables },
+        { query: GET_EXERCISE_REVIEW_WORKFLOW_QUERY, variables: { id: exercise.id } },
+        GET_VERIFICATION_QUEUE_PAGE_QUERY,
+        GET_VERIFICATION_QUEUE_NAVIGATOR_QUERY,
+      ],
+      awaitRefetchQueries: true,
+    }
+  );
+  /** Po udanej decyzji: błąd zamknięcia nie cofa decyzji, ale nie może zniknąć po cichu. */
+  const resolveReportsAfterDecision = useCallback(async () => {
     if (openReports.length === 0) return;
-    await completeInternalFixes({ variables: { exerciseId: exercise.id } }).catch(() => undefined);
+    try {
+      await completeInternalFixes({ variables: { exerciseId: exercise.id } });
+    } catch (error) {
+      console.error('Błąd zamykania zgłoszeń:', error);
+      toast.error(actionErrorMessage(error, 'Nie udało się zamknąć zgłoszeń. Zamknij je w banerze ćwiczenia.'));
+    }
   }, [completeInternalFixes, exercise.id, openReports.length]);
 
   // ============================================
@@ -858,7 +879,7 @@ export function VerificationWorkspace({
       await flushBeforeDecision();
       await approveExercise({ variables: { exerciseId: exercise.id, reviewNotes: null } });
       toast.success('Zweryfikowane i opublikowane w Katalogu FiziYo');
-      void resolveReports();
+      await resolveReportsAfterDecision();
       leaveToNext();
     } catch (error) {
       console.error('Błąd zatwierdzania:', error);
@@ -872,7 +893,7 @@ export function VerificationWorkspace({
     flushBeforeDecision,
     leaveToNext,
     organizationDecision,
-    resolveReports,
+    resolveReportsAfterDecision,
     stages.canPublish,
   ]);
 
@@ -929,7 +950,7 @@ export function VerificationWorkspace({
           return;
         }
         toast.success('Wycofano zgłoszenie do FiziYo jako duplikat');
-        void resolveReports();
+        await resolveReportsAfterDecision();
         setIsDuplicateOpen(false);
         leaveToNext();
       } catch (error) {
@@ -948,8 +969,20 @@ export function VerificationWorkspace({
         setIsLeaving(false);
       }
     },
-    [canDecide, exercise.id, flushBeforeDecision, leaveToNext, rejectExercise, resolveReports]
+    [canDecide, exercise.id, flushBeforeDecision, leaveToNext, rejectExercise, resolveReportsAfterDecision]
   );
+
+  /** Poprawki zapisane w ćwiczeniu (zwykle opublikowanym): zespół zamyka zgłoszenia i zostaje na ekranie. */
+  const handleResolveReports = useCallback(async () => {
+    try {
+      await flushBeforeDecision();
+      await completeInternalFixes({ variables: { exerciseId: exercise.id } });
+      toast.success(openReports.length > 1 ? 'Zgłoszenia zamknięte' : 'Zgłoszenie zamknięte');
+    } catch (error) {
+      console.error('Błąd zamykania zgłoszeń:', error);
+      toast.error(actionErrorMessage(error, 'Nie udało się zamknąć zgłoszeń'));
+    }
+  }, [completeInternalFixes, exercise.id, flushBeforeDecision, openReports.length]);
 
   const handleSkip = useCallback(() => {
     flush().then(leaveToNext, (error: unknown) =>
@@ -1239,6 +1272,15 @@ export function VerificationWorkspace({
             data-testid="verification-report-go-btn"
           >
             Pokaż w etapie {STAGE_TITLES[reportStage]}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={handleResolveReports}
+            disabled={resolvingReports || isLeaving}
+            data-testid="verification-report-resolve-btn"
+          >
+            {openReports.length > 1 ? 'Poprawione, zamknij zgłoszenia' : 'Poprawione, zamknij zgłoszenie'}
           </Button>
         </div>
       )}

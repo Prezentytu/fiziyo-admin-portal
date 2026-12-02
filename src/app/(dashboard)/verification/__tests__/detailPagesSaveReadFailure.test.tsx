@@ -47,7 +47,6 @@ vi.mock('@/hooks/useSystemRole', () => ({
 vi.mock('@/hooks/useRoleAccess', () => ({
   useRoleAccess: () => ({ canManageOrganization: true, isLoading: false }),
 }));
-vi.mock('@/services/exerciseReportService', () => ({ getExerciseReports: async () => [] }));
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: vi.fn() }) }));
 
 type DetailPage = ComponentType<{ params: Promise<{ id: string }> }>;

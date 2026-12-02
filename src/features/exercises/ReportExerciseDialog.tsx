@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState, type KeyboardEvent } from 'react';
+import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Flag, Loader2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
@@ -48,6 +48,8 @@ export function ReportExerciseDialog({
   const { user } = useUser();
   const [files, setFiles] = useState<File[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Stan renderu nie zdąży się zmienić między dwoma szybkimi Cmd+Enter; każde wysłanie to trwały wpis w logu.
+  const submittingRef = useRef(false);
   const [reportExercise] = useMutation(REPORT_EXERCISE_MUTATION);
 
   const form = useForm<ReportExerciseFormValues>({
@@ -90,6 +92,8 @@ export function ReportExerciseDialog({
         return;
       }
 
+      if (submittingRef.current) return;
+      submittingRef.current = true;
       setIsSubmitting(true);
       const attachments = files.map((file) => ({ name: file.name, size: file.size, type: file.type }));
       try {
@@ -104,6 +108,7 @@ export function ReportExerciseDialog({
         });
       } catch (error) {
         toast.error(error instanceof Error && error.message ? error.message : 'Nie udało się wysłać zgłoszenia');
+        submittingRef.current = false;
         setIsSubmitting(false);
         return;
       }
@@ -123,6 +128,7 @@ export function ReportExerciseDialog({
         onSubmitted?.();
         handleClose(false);
       } finally {
+        submittingRef.current = false;
         setIsSubmitting(false);
       }
     },
@@ -132,6 +138,7 @@ export function ReportExerciseDialog({
   const handleFormKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
+      if (isDisabled) return;
       form.handleSubmit(onSubmit)();
       return;
     }
