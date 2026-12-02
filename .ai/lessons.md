@@ -18,6 +18,14 @@ Marker `[egzekwowane: <ścieżka>]` na końcu linii **Reguła** = test, lint alb
 
 ## Wpisy
 
+### 2026-12-02 - Edycja zdjęć ćwiczenia innego gabinetu
+
+- **Kategoria**: `Auth`
+- **Problem**: W kolejce zweryfikowanych ćwiczeń przycisk „Usuń” wywoływał mutację bez prawa do edycji zdjęcia.
+- **Przyczyna**: Panel utożsamiał dostęp do podglądu kolejki z uprawnieniem do zmiany materiału.
+- **Rozwiązanie**: Akcje zdjęć zależą od statusu ćwiczenia i roli w aktywnym gabinecie.
+- **Reguła**: Widoczność akcji edycji w kolejce gabinetów musi odpowiadać uprawnieniu sprawdzanemu przez mutację. [egzekwowane: src/app/(dashboard)/verification/__tests__/detailPagesBaseline.test.tsx]
+
 ### 2026-11-27 - „Ustaw start tutaj” martwy przy filmach Vimeo
 
 - **Kategoria**: `UI/UX`

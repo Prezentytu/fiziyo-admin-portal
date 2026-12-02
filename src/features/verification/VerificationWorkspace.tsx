@@ -169,6 +169,7 @@ interface VerificationWorkspaceProps {
   listUrl: string;
   buildDetailUrl: (exerciseId: string) => string;
   reloadImages: () => Promise<string[]>;
+  canEditPhotos?: boolean;
   /** Without it the workspace runs the global track (publish, duplicate). */
   organizationDecision?: OrganizationDecision;
   /** Overrides the default enrichment save (admin `updateExerciseField`). */
@@ -245,6 +246,7 @@ export function VerificationWorkspace({
   listUrl,
   buildDetailUrl,
   reloadImages,
+  canEditPhotos = true,
   organizationDecision,
   saveEnrichment,
   onSaveError,
@@ -303,9 +305,7 @@ export function VerificationWorkspace({
   const [uploadExerciseImage] = useMutation(UPLOAD_EXERCISE_IMAGE_MUTATION, {
     onError: (error) => toast.error(`Błąd uploadu zdjęcia: ${error.message}`),
   });
-  const [deleteExerciseImage] = useMutation(DELETE_EXERCISE_IMAGE_MUTATION, {
-    onError: (error) => toast.error(`Błąd usuwania zdjęcia: ${error.message}`),
-  });
+  const [deleteExerciseImage] = useMutation(DELETE_EXERCISE_IMAGE_MUTATION);
 
   // ============================================
   // FORM (autosave)
@@ -783,6 +783,8 @@ export function VerificationWorkspace({
         if (patient.step_images?.some((link) => link.url === url)) {
           setEnrichmentPath('patient.step_images', keepExistingImages(patient.step_images, savedImages));
         }
+      } catch {
+        toast.error('Nie udało się usunąć zdjęcia');
       } finally {
         setIsSavingPhoto(false);
       }
@@ -988,7 +990,8 @@ export function VerificationWorkspace({
     if (nextStage) goToStage(nextStage);
   }, [canDecide, goToStage, handlePublish, handleSkip, isLeaving, isPrimaryBlocked, stage]);
 
-  const isDialogOpen = photoDialogIndex !== null || isDuplicateOpen;
+  const isPhotoDialogOpen = canEditPhotos && photoDialogIndex !== null;
+  const isDialogOpen = isPhotoDialogOpen || isDuplicateOpen;
 
   useVerificationHotkeys({
     onApproveAndNext: handlePrimary,
@@ -1008,7 +1011,7 @@ export function VerificationWorkspace({
   const { subs, hints } = buildStageCopy({
     stages,
     parameters: evaluation,
-    hasPendingPhoto: pendingPhoto !== null,
+    hasPendingPhoto: canEditPhotos && pendingPhoto !== null,
     hasPendingProposal: proposal !== null,
     hasVideo: patientHasVideo,
     photoLabel,
@@ -1292,7 +1295,7 @@ export function VerificationWorkspace({
             >
               <p className="text-[12px] font-semibold leading-4 text-tint">{readingFocus.label}</p>
               <p className="text-[15px] leading-[21px] text-foreground">{readingFocus.text}</p>
-              {readingFocus.photoIndex !== null && (
+              {canEditPhotos && readingFocus.photoIndex !== null && (
                 <Button
                   type="button"
                   variant="plain"
@@ -1318,9 +1321,10 @@ export function VerificationWorkspace({
               videos={core.videos}
               hasVideo={hasVideo}
               photos={photos}
+              canEditPhotos={canEditPhotos}
               stepImages={patient.step_images}
               maxPhotos={MAX_PHOTOS}
-              pendingPhoto={pendingPhoto}
+              pendingPhoto={canEditPhotos ? pendingPhoto : null}
               generatingIndex={generatingIndex}
               isGenerating={imageGeneration.isGenerating}
               isSavingPhoto={isSavingPhoto}
@@ -1467,7 +1471,7 @@ export function VerificationWorkspace({
       />
 
       <PhotoReplaceDialog
-        open={photoDialogIndex !== null}
+        open={isPhotoDialogOpen}
         photoLabel={photoDialogIndex !== null ? `zdjęcie ${photoDialogIndex + 1}` : ''}
         isNew={photoDialogIndex !== null && photoDialogIndex >= photos.length}
         isGenerating={imageGeneration.isGenerating}
