@@ -75,7 +75,6 @@ function renderWorkspace(exercise: AdminExercise) {
       queuePosition={1}
       queueTotal={1}
       nextExerciseId={null}
-      openReports={[]}
       listUrl="/verification"
       buildDetailUrl={(exerciseId) => `/verification/${exerciseId}`}
       reloadImages={async () => exercise.images ?? []}

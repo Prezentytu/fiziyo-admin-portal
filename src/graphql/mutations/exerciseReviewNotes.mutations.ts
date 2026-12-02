@@ -78,3 +78,27 @@ export const ASSIGN_EXERCISES_FOR_REVIEW_MUTATION = gql`
     }
   }
 `;
+
+/**
+ * Zgłoszenie ćwiczenia z katalogu FiziYo do poprawki (A1): wpis REPORTED w logu uwag, widoczny tylko dla
+ * zespołu FiziYo; ćwiczenie trafia do zakładki „Zgłoszone”. Backend sprawdza, czy ćwiczenie jest w bibliotece.
+ */
+export const REPORT_EXERCISE_MUTATION = gql`
+  mutation ReportExercise(
+    $exerciseId: String!
+    $reasonCategory: String!
+    $description: String!
+    $attachments: [ExerciseReportAttachmentInput!]
+  ) {
+    reportExercise(
+      exerciseId: $exerciseId
+      reasonCategory: $reasonCategory
+      description: $description
+      attachments: $attachments
+    ) {
+      id
+      exerciseId
+      kind
+    }
+  }
+`;

@@ -1,16 +1,14 @@
-import { randomUUID } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { resolveExerciseReportRoutingTarget } from '@/features/exercises/utils/exerciseReportRouting';
 import { DISCORD_NO_MENTIONS, discordText } from '@/lib/server/discordText';
-import { requireExerciseReviewer, requireSessionAuthor } from '@/lib/server/requestIdentity';
-import type { ExerciseReport, ExerciseReportAuthor, ExerciseReportStatus } from '@/types/exercise-report.types';
+import { requireSessionAuthor } from '@/lib/server/requestIdentity';
+import type { ExerciseReportAuthor, ExerciseReportNotification } from '@/types/exercise-report.types';
 
 const ADMIN_BASE_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://portal.fiziyo.pl';
 const discordWebhookUrl = () => process.env.DISCORD_EXERCISE_REPORTS_WEBHOOK_URL;
 
-const MAX_STORED_REPORTS = 500;
 const id = z.string().trim().min(1).max(200);
 const label = z.string().trim().min(1).max(300);
 // A missing patient or exercise name must not reject the whole set report.
@@ -52,91 +50,16 @@ const legacySetReportSchema = z.object({
   organizationId: z.string().trim().max(200),
 });
 
-const resolveSchema = z
-  .object({ exerciseId: optional(id), reportId: optional(id), resolutionNote: optional(z.string().max(2000)) })
-  .refine((body) => body.exerciseId || body.reportId, 'exerciseId albo reportId jest wymagane');
-
 const badRequest = (error: string) => NextResponse.json({ success: false, error, message: error }, { status: 400 });
 
 type LegacyExerciseReportRequest = z.infer<typeof legacySetReportSchema>;
 type ExerciseReportRequest = z.infer<typeof exerciseReportSchema>;
 
-function getReportStore(): ExerciseReport[] {
-  const globalStore = globalThis as typeof globalThis & {
-    __exerciseReportStore?: ExerciseReport[];
-  };
-
-  if (!globalStore.__exerciseReportStore) {
-    globalStore.__exerciseReportStore = [];
-  }
-
-  return globalStore.__exerciseReportStore;
-}
-
-export async function GET(request: NextRequest) {
-  const reviewer = await requireExerciseReviewer(request);
-  if (!reviewer.ok) return reviewer.response;
-
-  const searchParams = request.nextUrl.searchParams;
-  const exerciseId = searchParams.get('exerciseId');
-  const status = searchParams.get('status') as ExerciseReportStatus | null;
-  const search = searchParams.get('search')?.trim().toLowerCase();
-  const pageParam = Number(searchParams.get('page') ?? '1');
-  const pageSizeParam = Number(searchParams.get('pageSize') ?? '20');
-  const exerciseIdsParam = searchParams.get('exerciseIds');
-  const exerciseIds = exerciseIdsParam
-    ? new Set(
-        exerciseIdsParam
-          .split(',')
-          .map((id) => id.trim())
-          .filter(Boolean)
-      )
-    : null;
-  const page = Number.isFinite(pageParam) ? Math.max(pageParam, 1) : 1;
-  const pageSize = Number.isFinite(pageSizeParam) ? Math.min(Math.max(pageSizeParam, 1), 100) : 20;
-
-  const reports = getReportStore().filter((report) => {
-    if (exerciseId && report.exerciseId !== exerciseId) {
-      return false;
-    }
-    if (exerciseIds && !exerciseIds.has(report.exerciseId)) {
-      return false;
-    }
-    if (status && report.status !== status) {
-      return false;
-    }
-    if (search) {
-      const searchable = `${report.exerciseName} ${report.description} ${report.reasonCategory} ${report.reportedBy.name || ''} ${
-        report.reportedBy.email
-      }`.toLowerCase();
-      if (!searchable.includes(search)) {
-        return false;
-      }
-    }
-    return true;
-  });
-
-  const totalCount = reports.length;
-  const totalPages = totalCount === 0 ? 0 : Math.ceil(totalCount / pageSize);
-  const safePage = totalPages === 0 ? 1 : Math.min(page, totalPages);
-  const offset = (safePage - 1) * pageSize;
-  const pageReports = reports.slice(offset, offset + pageSize);
-
-  return NextResponse.json({
-    success: true,
-    reports: pageReports,
-    page: {
-      reports: pageReports,
-      totalCount,
-      page: safePage,
-      pageSize,
-      totalPages,
-      hasPreviousPage: safePage > 1 && totalPages > 0,
-      hasNextPage: safePage < totalPages,
-    },
-  });
-}
-
+/**
+ * Zgłoszenie ćwiczenia zapisuje backend (`reportExercise`, wpis w logu uwag, A1). Ten route tylko powiadamia
+ * zespół na Discordzie, ze zgłaszającym z sesji Clerka; zgłoszenie zestawu (legacy) idzie wyłącznie na Discord.
+ * Listę i zamykanie zgłoszeń daje GraphQL (`verificationQueuePage(filter: "reported")`, poprawki wewnętrzne).
+ */
 export async function POST(request: NextRequest) {
   const session = await requireSessionAuthor();
   if (!session.ok) return session.response;
@@ -162,44 +85,8 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
-  const reviewer = await requireExerciseReviewer(request);
-  if (!reviewer.ok) return reviewer.response;
-
-  try {
-    const parsed = resolveSchema.safeParse(await request.json());
-    if (!parsed.success) return badRequest('exerciseId albo reportId jest wymagane');
-    const body = parsed.data;
-
-    const store = getReportStore();
-    const now = new Date().toISOString();
-    let affectedCount = 0;
-
-    for (const report of store) {
-      const matchesById = body.reportId ? report.id === body.reportId : false;
-      const matchesByExercise = body.exerciseId ? report.exerciseId === body.exerciseId : false;
-      if ((matchesById || matchesByExercise) && report.status === 'OPEN') {
-        report.status = 'RESOLVED';
-        report.resolvedAt = now;
-        report.resolvedByUserId = reviewer.clerkUserId;
-        report.resolutionNote = body.resolutionNote;
-        affectedCount += 1;
-      }
-    }
-
-    return NextResponse.json({
-      success: true,
-      message: `Zamknięto ${affectedCount} zgłoszeń`,
-    });
-  } catch (error) {
-    console.error('[API/exercise-reports] PATCH error:', error);
-    return NextResponse.json({ success: false, error: 'Nie udało się zamknąć zgłoszeń' }, { status: 500 });
-  }
-}
-
 async function handleExerciseReport(body: ExerciseReportRequest, author: ExerciseReportAuthor) {
-  const report: ExerciseReport = {
-    id: randomUUID(),
+  const report: ExerciseReportNotification = {
     exerciseId: body.exerciseId,
     exerciseName: body.exerciseName,
     exerciseScope: body.exerciseScope,
@@ -208,7 +95,6 @@ async function handleExerciseReport(body: ExerciseReportRequest, author: Exercis
     reasonCategory: body.reasonCategory,
     description: body.description,
     attachments: body.attachments ?? [],
-    status: 'OPEN',
     routingTarget: resolveExerciseReportRoutingTarget({
       status: body.exerciseStatus,
       scope: body.exerciseScope,
@@ -217,16 +103,9 @@ async function handleExerciseReport(body: ExerciseReportRequest, author: Exercis
     createdAt: new Date().toISOString(),
   };
 
-  const store = getReportStore();
-  store.unshift(report);
-  store.splice(MAX_STORED_REPORTS);
   await sendDiscordReportNotification(report);
 
-  return NextResponse.json({
-    success: true,
-    message: 'Zgłoszenie zostało przyjęte do weryfikacji',
-    report,
-  });
+  return NextResponse.json({ success: true, message: 'Powiadomienie wysłane' });
 }
 
 async function handleLegacySetReport(body: LegacyExerciseReportRequest, reporter: ExerciseReportAuthor) {
@@ -328,7 +207,7 @@ function buildDiscordEmbedForSetReport(report: LegacyExerciseReportRequest, repo
   };
 }
 
-async function sendDiscordReportNotification(report: ExerciseReport): Promise<void> {
+async function sendDiscordReportNotification(report: ExerciseReportNotification): Promise<void> {
   const webhookUrl = discordWebhookUrl();
   if (!webhookUrl) {
     return;

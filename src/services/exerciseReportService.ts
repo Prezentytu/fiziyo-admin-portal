@@ -1,10 +1,4 @@
-import { getBackendAuthHeaders } from '@/graphql/providers/activeBackendToken';
-import type {
-  CreateExerciseReportInput,
-  ExerciseReport,
-  ExerciseReportPage,
-  ExerciseReportApiResponse,
-} from '@/types/exercise-report.types';
+import type { CreateExerciseReportInput, ExerciseReportApiResponse } from '@/types/exercise-report.types';
 
 export interface ExerciseInfo {
   id: string;
@@ -36,13 +30,6 @@ export interface ExerciseReportData {
 interface ExerciseReportResult {
   success: boolean;
   error?: string;
-}
-
-interface ResolveExerciseReportPayload {
-  exerciseId?: string;
-  reportId?: string;
-  resolvedByUserId: string;
-  resolutionNote?: string;
 }
 
 let lastReportTime = 0;
@@ -108,9 +95,10 @@ export async function sendExerciseReport(data: ExerciseReportData): Promise<Exer
 }
 
 /**
- * Nowy flow: zgłoszenie pojedynczego ćwiczenia do verification.
+ * Powiadomienie zespołu na Discordzie o zgłoszeniu ćwiczenia. Samo zgłoszenie zapisuje backend
+ * (`reportExercise`, wpis w logu uwag); tu idzie tylko wiadomość, a zgłaszającego route bierze z sesji.
  */
-export async function createExerciseReport(input: CreateExerciseReportInput): Promise<ExerciseReportApiResponse> {
+export async function notifyExerciseReport(input: CreateExerciseReportInput): Promise<ExerciseReportApiResponse> {
   try {
     const response = await fetch('/api/exercise-reports', {
       method: 'POST',
@@ -121,124 +109,6 @@ export async function createExerciseReport(input: CreateExerciseReportInput): Pr
         type: 'EXERCISE_REPORT',
         ...input,
       }),
-    });
-
-    return await parseApiResponse(response);
-  } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : 'Nieznany błąd',
-    };
-  }
-}
-
-export async function getExerciseReports(params?: {
-  exerciseId?: string;
-  status?: 'OPEN' | 'RESOLVED';
-  exerciseIds?: string[];
-}): Promise<ExerciseReport[]> {
-  const queryParams = new URLSearchParams();
-  if (params?.exerciseId) {
-    queryParams.set('exerciseId', params.exerciseId);
-  }
-  if (params?.status) {
-    queryParams.set('status', params.status);
-  }
-  if (params?.exerciseIds && params.exerciseIds.length > 0) {
-    queryParams.set('exerciseIds', params.exerciseIds.join(','));
-  }
-
-  const query = queryParams.toString();
-  const url = query ? `/api/exercise-reports?${query}` : '/api/exercise-reports';
-
-  try {
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        // Listing and resolving reports is for reviewers only; the route asks the backend for the role with this token.
-        ...(await getBackendAuthHeaders()),
-      },
-      cache: 'no-store',
-    });
-    const result = await parseApiResponse(response);
-    return result.reports ?? [];
-  } catch {
-    return [];
-  }
-}
-
-export async function getExerciseReportsPage(params?: {
-  status?: 'OPEN' | 'RESOLVED';
-  search?: string;
-  page?: number;
-  pageSize?: number;
-}): Promise<ExerciseReportPage> {
-  const queryParams = new URLSearchParams();
-  if (params?.status) {
-    queryParams.set('status', params.status);
-  }
-  if (params?.search) {
-    queryParams.set('search', params.search);
-  }
-  if (params?.page) {
-    queryParams.set('page', String(params.page));
-  }
-  if (params?.pageSize) {
-    queryParams.set('pageSize', String(params.pageSize));
-  }
-
-  const query = queryParams.toString();
-  const url = query ? `/api/exercise-reports?${query}` : '/api/exercise-reports';
-
-  try {
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        // Listing and resolving reports is for reviewers only; the route asks the backend for the role with this token.
-        ...(await getBackendAuthHeaders()),
-      },
-      cache: 'no-store',
-    });
-    const result = await parseApiResponse(response);
-    if (result.page) {
-      return result.page;
-    }
-
-    const reports = result.reports ?? [];
-    return {
-      reports,
-      totalCount: reports.length,
-      page: 1,
-      pageSize: reports.length > 0 ? reports.length : 20,
-      totalPages: reports.length > 0 ? 1 : 0,
-      hasPreviousPage: false,
-      hasNextPage: false,
-    };
-  } catch {
-    return {
-      reports: [],
-      totalCount: 0,
-      page: 1,
-      pageSize: 20,
-      totalPages: 0,
-      hasPreviousPage: false,
-      hasNextPage: false,
-    };
-  }
-}
-
-export async function resolveExerciseReports(payload: ResolveExerciseReportPayload): Promise<ExerciseReportApiResponse> {
-  try {
-    const response = await fetch('/api/exercise-reports', {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        // Listing and resolving reports is for reviewers only; the route asks the backend for the role with this token.
-        ...(await getBackendAuthHeaders()),
-      },
-      body: JSON.stringify(payload),
     });
 
     return await parseApiResponse(response);

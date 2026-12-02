@@ -1,3 +1,4 @@
+import type { AdminExercise } from '@/graphql/types/adminExercise.types';
 import type {
   ExerciseReviewNote,
   ExerciseReviewNoteKind,
@@ -15,11 +16,29 @@ const MARKER_LABELS: Record<Exclude<ExerciseReviewNoteKind, 'NOTE'>, string> = {
   ARCHIVED: 'Zarchiwizowano',
   REOPENED: 'Wróciło do weryfikacji',
   CONTENT_CHANGED: 'Zmieniono',
+  REPORTED: 'Zgłoszenie od fizjoterapeuty',
 };
 
 /** Wpis systemowy logu (decyzja, linia rundy, zmiana treści), a nie uwaga człowieka. */
 export function isReviewMarker(note: Pick<ExerciseReviewNote, 'kind'>): boolean {
-  return note.kind !== 'NOTE';
+  // Zgłoszenie ma treść od człowieka, więc w logu jest dymkiem jak uwaga.
+  return note.kind !== 'NOTE' && note.kind !== 'REPORTED';
+}
+
+/** Linie, po których zgłoszenia są załatwione; ta sama reguła co `ExerciseReviewNotes.HasOpenReport` w backendzie. */
+const REPORT_CLOSERS: readonly ExerciseReviewNoteKind[] = ['INTERNAL_FIXES_DONE', 'SENT_TO_AUTHOR'];
+
+/** Otwarte zgłoszenia od fizjoterapeutów: wpisy REPORTED po ostatniej linii zamykającej, od najnowszego. */
+export function openReportsFromLog(thread: readonly ExerciseReviewNote[]): ExerciseReviewNote[] {
+  const ordered = [...thread].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  let lastCloser = -1;
+  ordered.forEach((note, index) => {
+    if (REPORT_CLOSERS.includes(note.kind)) lastCloser = index;
+  });
+  return ordered
+    .slice(lastCloser + 1)
+    .filter((note) => note.kind === 'REPORTED')
+    .reverse();
 }
 
 export function reviewMarkerLabel(kind: ExerciseReviewNoteKind): string {
@@ -215,4 +234,20 @@ export type ReviewAssigneeFilter = 'all' | 'mine' | 'unassigned';
 
 export function parseReviewAssigneeFilter(value: string | null | undefined): ReviewAssigneeFilter {
   return value === 'mine' || value === 'unassigned' ? value : 'all';
+}
+
+/** Karta kolejki z otwartym zgłoszeniem: plakietka i kontekst ze stanu pracy weryfikatorów (A1). */
+export function withOpenReport(exercise: AdminExercise): AdminExercise {
+  const workflow = exercise.reviewWorkflow;
+  const openReportCount = workflow?.openReportCount ?? 0;
+  if (openReportCount === 0) return exercise;
+  return {
+    ...exercise,
+    hasOpenReport: true,
+    openReportCount,
+    latestReport:
+      workflow?.latestReportReasonCategory && workflow.latestReportBody
+        ? { reasonCategory: workflow.latestReportReasonCategory, description: workflow.latestReportBody }
+        : undefined,
+  };
 }

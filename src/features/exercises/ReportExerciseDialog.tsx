@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useMemo, useState, type KeyboardEvent } from 'react';
+import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Flag, Loader2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
+import { useMutation } from '@apollo/client/react';
 import { useUser } from '@clerk/nextjs';
 import { toast } from 'sonner';
 
@@ -13,7 +14,8 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { FileUpload } from '@/components/shared/FileUpload';
-import { createExerciseReport } from '@/services/exerciseReportService';
+import { notifyExerciseReport } from '@/services/exerciseReportService';
+import { REPORT_EXERCISE_MUTATION } from '@/graphql/mutations/exerciseReviewNotes.mutations';
 import type { Exercise } from './ExerciseCard';
 import { reportExerciseSchema, type ReportExerciseFormValues } from './utils/reportExerciseSchema';
 import type { ExerciseReportReasonCategory } from '@/types/exercise-report.types';
@@ -46,6 +48,9 @@ export function ReportExerciseDialog({
   const { user } = useUser();
   const [files, setFiles] = useState<File[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Stan renderu nie zdąży się zmienić między dwoma szybkimi Cmd+Enter; każde wysłanie to trwały wpis w logu.
+  const submittingRef = useRef(false);
+  const [reportExercise] = useMutation(REPORT_EXERCISE_MUTATION);
 
   const form = useForm<ReportExerciseFormValues>({
     resolver: zodResolver(reportExerciseSchema),
@@ -87,9 +92,29 @@ export function ReportExerciseDialog({
         return;
       }
 
+      if (submittingRef.current) return;
+      submittingRef.current = true;
       setIsSubmitting(true);
+      const attachments = files.map((file) => ({ name: file.name, size: file.size, type: file.type }));
       try {
-        const response = await createExerciseReport({
+        // Zapis w logu uwag ćwiczenia (backend, A1); bez niego zgłoszenie nie istnieje.
+        await reportExercise({
+          variables: {
+            exerciseId: exercise.id,
+            reasonCategory: values.reasonCategory,
+            description: values.description,
+            attachments,
+          },
+        });
+      } catch (error) {
+        toast.error(error instanceof Error && error.message ? error.message : 'Nie udało się wysłać zgłoszenia');
+        submittingRef.current = false;
+        setIsSubmitting(false);
+        return;
+      }
+      try {
+        // Powiadomienie zespołu na Discordzie; jego błąd nie cofa zapisanego zgłoszenia.
+        void notifyExerciseReport({
           exerciseId: exercise.id,
           exerciseName: exercise.name,
           exerciseScope: exercise.scope,
@@ -97,36 +122,23 @@ export function ReportExerciseDialog({
           organizationId,
           reasonCategory: values.reasonCategory,
           description: values.description,
-          attachments: files.map((file) => ({
-            name: file.name,
-            size: file.size,
-            type: file.type,
-          })),
-          reportedBy: {
-            userId: user.id,
-            email: user.primaryEmailAddress?.emailAddress ?? 'unknown@email.com',
-            name: [user.firstName, user.lastName].filter(Boolean).join(' ').trim() || undefined,
-          },
+          attachments,
         });
-
-        if (!response.success) {
-          toast.error(response.error || response.message || 'Nie udało się wysłać zgłoszenia');
-          return;
-        }
-
         toast.success('Zgłoszenie przekazane do weryfikacji');
         onSubmitted?.();
         handleClose(false);
       } finally {
+        submittingRef.current = false;
         setIsSubmitting(false);
       }
     },
-    [exercise, files, handleClose, onSubmitted, organizationId, user]
+    [exercise, files, handleClose, onSubmitted, organizationId, reportExercise, user]
   );
 
   const handleFormKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
+      if (isDisabled) return;
       form.handleSubmit(onSubmit)();
       return;
     }

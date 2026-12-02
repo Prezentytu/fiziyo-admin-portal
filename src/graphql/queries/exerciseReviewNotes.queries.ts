@@ -18,6 +18,7 @@ export const EXERCISE_REVIEW_NOTE_FRAGMENT = gql`
     canChangeVisibility
     changedFields
     sentNoteCount
+    reportReasonCategory
   }
 `;
 
@@ -57,6 +58,7 @@ export const GET_EXERCISE_REVIEW_WORKFLOW_QUERY = gql`
         assignedToMe
         internalFixStatus
         openNoteCount
+        openReportCount
       }
     }
   }

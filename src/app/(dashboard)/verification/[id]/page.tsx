@@ -1,7 +1,7 @@
 'use client';
 
 import { parseReviewAssigneeFilter } from '@/features/verification/utils/reviewNotes';
-import { use, useCallback, useEffect, useMemo, useState } from 'react';
+import { use, useCallback, useEffect, useMemo } from 'react';
 import { useApolloClient, useQuery } from '@apollo/client/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { FileText } from 'lucide-react';
@@ -12,7 +12,6 @@ import { VerificationWorkspaceSkeleton } from '@/features/verification/Verificat
 
 import { useOrganization } from '@/contexts/OrganizationContext';
 import { useSystemRole } from '@/hooks/useSystemRole';
-import { getExerciseReports } from '@/services/exerciseReportService';
 import { parseQueueOrdering, queueOrderingVariables } from '@/features/verification/utils/queueOrdering';
 import {
   buildVerificationDetailHref,
@@ -32,7 +31,6 @@ import type {
   GetVerificationQueueNavigatorVariables,
   GetVerificationStatsResponse,
 } from '@/graphql/types/adminExercise.types';
-import type { ExerciseReport } from '@/types/exercise-report.types';
 
 interface VerificationDetailPageProps {
   params: Promise<{ id: string }>;
@@ -50,7 +48,6 @@ export default function VerificationDetailPage({ params }: Readonly<Verification
   const { currentOrganization } = useOrganization();
   const searchParams = useSearchParams();
   const { canReviewExercises, isLoading: roleLoading } = useSystemRole();
-  const [openReports, setOpenReports] = useState<ExerciseReport[]>([]);
 
   const { data, loading, error, refetch } = useQuery<ExerciseByIdForAdminResponse>(GET_EXERCISE_BY_ID_FOR_ADMIN_QUERY, {
     variables: { id },
@@ -58,10 +55,8 @@ export default function VerificationDetailPage({ params }: Readonly<Verification
     fetchPolicy: 'network-only',
   });
 
-  const queueFilter = useMemo(() => {
-    const normalized = parseVerificationFilter(searchParams.get('filter'));
-    return normalized === 'reported' ? 'pending' : normalized;
-  }, [searchParams]);
+  // „Zgłoszone” to kolejka backendu jak inne (A1), więc nawigator i powrót zostają w niej.
+  const queueFilter = useMemo(() => parseVerificationFilter(searchParams.get('filter')), [searchParams]);
   const queueSearch = useMemo(() => searchParams.get('search') || null, [searchParams]);
   const queueOrdering = useMemo(() => parseQueueOrdering(searchParams), [searchParams]);
   const queueAssignee = useMemo(() => parseReviewAssigneeFilter(searchParams.get('assignee')), [searchParams]);
@@ -71,8 +66,6 @@ export default function VerificationDetailPage({ params }: Readonly<Verification
       return '/verification';
     }
     const params = new URLSearchParams(listQueryString);
-    const normalizedFilter = parseVerificationFilter(params.get('filter'));
-    params.set('filter', normalizedFilter === 'reported' ? 'pending' : normalizedFilter);
     return buildVerificationListHref({
       filter: parseVerificationFilter(params.get('filter')),
       search: params.get('search') ?? '',
@@ -115,22 +108,6 @@ export default function VerificationDetailPage({ params }: Readonly<Verification
   });
 
   const { data: statsData } = useQuery<GetVerificationStatsResponse>(GET_VERIFICATION_STATS_QUERY);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const loadReports = async () => {
-      const reports = await getExerciseReports({ exerciseId: id, status: 'OPEN' });
-      if (!cancelled) {
-        setOpenReports(reports);
-      }
-    };
-
-    loadReports();
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
 
   const exercise = data?.exerciseByIdForAdmin as unknown as AdminExercise | null;
   const navigator = queueNavigatorData?.verificationQueueNavigator;
@@ -201,7 +178,6 @@ export default function VerificationDetailPage({ params }: Readonly<Verification
       queuePosition={navigator?.positionInQueue ?? null}
       queueTotal={queueTotal}
       nextExerciseId={nextExerciseId}
-      openReports={openReports}
       listUrl={listUrl}
       buildDetailUrl={buildDetailUrl}
       reloadImages={reloadImages}

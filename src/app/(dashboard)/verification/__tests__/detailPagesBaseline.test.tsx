@@ -36,7 +36,6 @@ vi.mock('@/hooks/useSystemRole', () => ({
   useSystemRole: () => ({ canReviewExercises: true, isSiteSuperAdmin: true, isLoading: false }),
 }));
 vi.mock('@/hooks/useRoleAccess', () => ({ useRoleAccess }));
-vi.mock('@/services/exerciseReportService', () => ({ getExerciseReports: async () => [] }));
 vi.mock('@/features/verification/VerificationWorkspace', () => ({
   VerificationWorkspace: ({ canEditPhotos = true }: { canEditPhotos?: boolean }) =>
     canEditPhotos && <button type="button" data-testid="test-delete-photo-btn">Usuń zdjęcie</button>,
