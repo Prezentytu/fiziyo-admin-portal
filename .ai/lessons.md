@@ -18,6 +18,14 @@ Marker `[egzekwowane: <ścieżka>]` na końcu linii **Reguła** = test, lint alb
 
 ## Wpisy
 
+### 2026-12-02 - Edycja zdjęć ćwiczenia innego gabinetu
+
+- **Kategoria**: `Auth`
+- **Problem**: W kolejce zweryfikowanych ćwiczeń przycisk „Usuń” wywoływał mutację bez prawa do edycji zdjęcia.
+- **Przyczyna**: Panel utożsamiał dostęp do podglądu kolejki z uprawnieniem do zmiany materiału.
+- **Rozwiązanie**: Akcje zdjęć zależą od statusu ćwiczenia i roli w aktywnym gabinecie.
+- **Reguła**: Widoczność akcji edycji w kolejce gabinetów musi odpowiadać uprawnieniu sprawdzanemu przez mutację. [egzekwowane: src/app/(dashboard)/verification/__tests__/detailPagesBaseline.test.tsx]
+
 ### 2026-11-27 - „Ustaw start tutaj” martwy przy filmach Vimeo
 
 - **Kategoria**: `UI/UX`
@@ -217,14 +225,6 @@ Marker `[egzekwowane: <ścieżka>]` na końcu linii **Reguła** = test, lint alb
 - **Przyczyna**: `toV3(undefined)` daje pusty dokument, więc brak pola w odpowiedzi wyglądał jak ćwiczenie bez treści.
 - **Rozwiązanie**: `undefined` = nie pobrano, `null` = brak treści; `buildEnrichmentOverrideDelta` i `resolveParamsEnrichmentDelta` nie liczą różnicy bez obu stron, a seed z mappingu bez treści trzyma samo `enrichmentOverride`. Picker doczytuje treść wybranych ćwiczeń i blokuje zapis do jej przyjścia.
 - **Reguła**: Jeśli mapujesz ćwiczenie ręcznie albo odchudzasz fragment, zachowaj `enrichmentData` jako `undefined`, gdy go nie pobrano, i nigdy nie licz różnicy treści do szablonu, którego nie masz. [egzekwowane: src/components/shared/exercise/__tests__/enrichmentOverride.test.ts]
-
-### 2026-10-31 - PR postawiony na innym PR wszedł do jego gałęzi, nie do main
-
-- **Kategoria**: `Process` | `Git`
-- **Problem**: #144 (lista ćwiczeń stronami) miał bazę `fix/exercise-library-large-org` (#143). Oba zmergowano w odstępie 14 sekund, więc #144 wszedł do gałęzi #143 już po jej merge'u, a stronicowanie nie trafiło na `main` ani na DEV, choć PR ma status „merged”.
-- **Przyczyna**: GitHub przestawia bazę PR-a dziecka na `main` dopiero po usunięciu gałęzi bazowej; merge dziecka przed tym kończy się w gałęzi bazowej.
-- **Rozwiązanie**: Brakujące commity weszły na `main` razem z poprawkami review (`fix/exercise-library-review`).
-- **Reguła**: PR do `main` zawsze stawiaj od `main`. Jeśli dwa PR-y dotykają tych samych plików, drugi zostaje draftem do merge'u pierwszego, potem rebase na `main` i zmiana bazy, zanim wyjdzie z draftu.
 
 ### 2026-10-31 - Duża biblioteka: nazwy zamiast pełnego fragmentu, odświeżanie tylko aktywnych list
 

@@ -11,8 +11,10 @@ import {
 } from '@/features/verification/utils/queueOrdering';
 
 import { EmptyState } from '@/components/shared/EmptyState';
+import { useOrganization } from '@/contexts/OrganizationContext';
 import { VerificationWorkspace, type OrganizationDecision } from '@/features/verification/VerificationWorkspace';
 import { VerificationWorkspaceSkeleton } from '@/features/verification/VerificationWorkspaceSkeleton';
+import { useRoleAccess } from '@/hooks/useRoleAccess';
 import { useSystemRole } from '@/hooks/useSystemRole';
 
 import {
@@ -49,6 +51,8 @@ export default function CrossOrgVerificationDetailPage({ params }: Readonly<Cros
   const apolloClient = useApolloClient();
   const searchParams = useSearchParams();
   const { isSiteSuperAdmin, isLoading: roleLoading } = useSystemRole();
+  const { currentOrganization } = useOrganization();
+  const { role } = useRoleAccess();
 
   const filter = parseCrossOrgVerificationFilter(searchParams.get('filter'));
   const search = searchParams.get('search') ?? '';
@@ -181,6 +185,11 @@ export default function CrossOrgVerificationDetailPage({ params }: Readonly<Cros
     );
   }
 
+  const canEditOwnExercise =
+    exercise.organizationId === currentOrganization?.organizationId &&
+    (role === 'owner' || role === 'admin' || role === 'therapist');
+  const canEditPhotos = exercise.organizationVerificationStatus === 'PENDING_ORG_REVIEW' || canEditOwnExercise;
+
   return (
     <VerificationWorkspace
       key={exercise.id}
@@ -191,6 +200,7 @@ export default function CrossOrgVerificationDetailPage({ params }: Readonly<Cros
       listUrl={listHref}
       buildDetailUrl={buildDetailUrl}
       reloadImages={reloadImages}
+      canEditPhotos={canEditPhotos}
       fetchCurrentEnrichment={fetchCurrentEnrichment}
       organizationDecision={decision}
       backTestId="cross-org-verification-back-btn"

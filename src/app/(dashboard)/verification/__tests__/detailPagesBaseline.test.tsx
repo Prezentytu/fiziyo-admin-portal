@@ -1,5 +1,5 @@
 import { Suspense, type ComponentType } from 'react';
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DocumentNode } from 'graphql';
 
@@ -18,7 +18,7 @@ import { GET_EXERCISE_BY_ID_FOR_CROSS_ORG_VERIFICATION_QUERY } from '@/graphql/q
  * dawał fałszywy konflikt przy pierwszym zapisie, więc zapytanie o ćwiczenie idzie zawsze do sieci.
  */
 
-const { useQuery } = vi.hoisted(() => ({ useQuery: vi.fn() }));
+const { useQuery, useRoleAccess } = vi.hoisted(() => ({ useQuery: vi.fn(), useRoleAccess: vi.fn() }));
 
 vi.mock('@apollo/client/react', () => ({
   useQuery,
@@ -35,17 +35,25 @@ vi.mock('@/contexts/OrganizationContext', () => ({
 vi.mock('@/hooks/useSystemRole', () => ({
   useSystemRole: () => ({ canReviewExercises: true, isSiteSuperAdmin: true, isLoading: false }),
 }));
-vi.mock('@/hooks/useRoleAccess', () => ({
-  useRoleAccess: () => ({ canManageOrganization: true, isLoading: false }),
-}));
+vi.mock('@/hooks/useRoleAccess', () => ({ useRoleAccess }));
 vi.mock('@/services/exerciseReportService', () => ({ getExerciseReports: async () => [] }));
-vi.mock('@/features/verification/VerificationWorkspace', () => ({ VerificationWorkspace: () => null }));
+vi.mock('@/features/verification/VerificationWorkspace', () => ({
+  VerificationWorkspace: ({ canEditPhotos = true }: { canEditPhotos?: boolean }) =>
+    canEditPhotos && <button type="button" data-testid="test-delete-photo-btn">Usuń zdjęcie</button>,
+}));
 vi.mock('@/features/verification/VerificationWorkspaceSkeleton', () => ({ VerificationWorkspaceSkeleton: () => null }));
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 
 type DetailPage = ComponentType<{ params: Promise<{ id: string }> }>;
 
 async function fetchPolicyOf(Page: DetailPage, query: DocumentNode): Promise<unknown> {
+  await renderDetailPage(Page);
+  const call = useQuery.mock.calls.find(([document]) => document === query);
+  expect(call, 'strona nie pyta o ćwiczenie').toBeDefined();
+  return (call?.[1] as { fetchPolicy?: string } | undefined)?.fetchPolicy;
+}
+
+async function renderDetailPage(Page: DetailPage) {
   const params = Promise.resolve({ id: 'exercise-1' });
   await act(async () => {
     render(
@@ -55,14 +63,41 @@ async function fetchPolicyOf(Page: DetailPage, query: DocumentNode): Promise<unk
     );
     await params;
   });
-  const call = useQuery.mock.calls.find(([document]) => document === query);
-  expect(call, 'strona nie pyta o ćwiczenie').toBeDefined();
-  return (call?.[1] as { fetchPolicy?: string } | undefined)?.fetchPolicy;
 }
 
 beforeEach(() => {
   useQuery.mockReset();
   useQuery.mockReturnValue({ data: undefined, loading: true, error: undefined, refetch: vi.fn() });
+  useRoleAccess.mockReturnValue({ role: 'owner', canManageOrganization: true, isLoading: false });
+});
+
+describe('edycja zdjęć w kolejce gabinetów', () => {
+  it.each([
+    ['PENDING_ORG_REVIEW', 'org-2', 'owner', true],
+    ['ORG_VERIFIED', 'org-2', 'owner', false],
+    ['ORG_CHANGES_REQUESTED', 'org-2', 'owner', false],
+    ['ORG_ARCHIVED', 'org-2', 'owner', false],
+    ['ORG_VERIFIED', 'org-1', 'owner', true],
+    ['ORG_VERIFIED', 'org-1', 'admin', true],
+    ['ORG_VERIFIED', 'org-1', 'therapist', true],
+    ['ORG_VERIFIED', 'org-1', 'staff', false],
+  ])('%s, gabinet %s, rola %s → edycja %s', async (status, organizationId, role, canEditPhotos) => {
+    useRoleAccess.mockReturnValue({ role, isLoading: false });
+    useQuery.mockImplementation((query) => {
+      const exercise = { id: 'exercise-1', organizationId, organizationVerificationStatus: status };
+      return {
+        data: query === GET_EXERCISE_BY_ID_FOR_CROSS_ORG_VERIFICATION_QUERY
+          ? { exerciseByIdForCrossOrgVerification: exercise }
+          : undefined,
+        loading: false,
+        refetch: vi.fn(),
+      };
+    });
+
+    await renderDetailPage(CrossOrgVerificationDetailPage);
+
+    expect(Boolean(screen.queryByTestId('test-delete-photo-btn'))).toBe(canEditPhotos);
+  });
 });
 afterEach(cleanup);
 

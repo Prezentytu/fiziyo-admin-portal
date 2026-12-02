@@ -25,6 +25,7 @@ interface MaterialStageProps {
   /** Video or GIF the photos can be compared with. */
   hasVideo: boolean;
   photos: string[];
+  canEditPhotos: boolean;
   stepImages: EnrichmentStepImageV3[] | undefined;
   maxPhotos: number;
   pendingPhoto: PendingPhoto | null;
@@ -111,6 +112,7 @@ export function MaterialStage({
   videos,
   hasVideo,
   photos,
+  canEditPhotos,
   stepImages,
   maxPhotos,
   pendingPhoto,
@@ -132,7 +134,7 @@ export function MaterialStage({
   const isBusy = isGenerating || isSavingPhoto;
   const isPendingNew = pendingPhoto !== null && pendingPhoto.index >= photos.length;
   const tiles = isPendingNew ? [...photos, ''] : photos;
-  const canAddPhoto = !isPendingNew && photos.length < maxPhotos;
+  const canAddPhoto = canEditPhotos && !isPendingNew && photos.length < maxPhotos;
   const isGeneratingNew = isGenerating && generatingIndex === photos.length;
 
   return (
@@ -141,7 +143,11 @@ export function MaterialStage({
 
       <StageSection
         title="Zdjęcia"
-        hint={`${hasVideo ? 'Porównaj z nagraniem' : 'Sprawdź'}: ustawienie stawów, dłonie, tło.`}
+        hint={
+          canEditPhotos
+            ? `${hasVideo ? 'Porównaj z nagraniem' : 'Sprawdź'}: ustawienie stawów, dłonie, tło.`
+            : 'Zdjęcia może edytować zespół tego gabinetu.'
+        }
         className="@container"
         data-testid="verification-material-photos"
       >
@@ -173,7 +179,7 @@ export function MaterialStage({
                       <img src={src} alt={`Zdjęcie ${index + 1}`} className="h-full w-full object-cover" />
                     </button>
                   )}
-                  {isGenerating && generatingIndex === index && (
+                  {canEditPhotos && isGenerating && generatingIndex === index && (
                     <span className="absolute inset-0 grid place-items-center bg-scrim">
                       <Loader2 className="h-6 w-6 animate-spin text-on-tint" />
                     </span>
@@ -192,7 +198,7 @@ export function MaterialStage({
                     </span>
                   )}
                 </div>
-                <div className="flex flex-wrap gap-1">
+                <div className="flex flex-wrap gap-1 empty:hidden">
                   {isPending ? (
                     <>
                       <Button
@@ -228,28 +234,30 @@ export function MaterialStage({
                       </Button>
                     </>
                   ) : (
-                    <>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => onReplacePhoto(index)}
-                        disabled={isBusy || pendingPhoto !== null}
-                        data-testid={`verification-material-photo-${index + 1}-replace-btn`}
-                      >
-                        Wymień
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => onDeletePhoto(url)}
-                        disabled={isBusy || pendingPhoto !== null}
-                        data-testid={`verification-material-photo-${index + 1}-delete-btn`}
-                      >
-                        Usuń
-                      </Button>
-                    </>
+                    canEditPhotos && (
+                      <>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => onReplacePhoto(index)}
+                          disabled={isBusy || pendingPhoto !== null}
+                          data-testid={`verification-material-photo-${index + 1}-replace-btn`}
+                        >
+                          Wymień
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => onDeletePhoto(url)}
+                          disabled={isBusy || pendingPhoto !== null}
+                          data-testid={`verification-material-photo-${index + 1}-delete-btn`}
+                        >
+                          Usuń
+                        </Button>
+                      </>
+                    )
                   )}
                 </div>
               </div>
@@ -279,18 +287,20 @@ export function MaterialStage({
             </div>
           )}
         </div>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          multiple
-          className="hidden"
-          onChange={(event) => {
-            if (event.target.files?.length) onAddPhotos(event.target.files);
-            event.target.value = '';
-          }}
-          data-testid="verification-material-photo-file-input"
-        />
+        {canEditPhotos && (
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            className="hidden"
+            onChange={(event) => {
+              if (event.target.files?.length) onAddPhotos(event.target.files);
+              event.target.value = '';
+            }}
+            data-testid="verification-material-photo-file-input"
+          />
+        )}
       </StageSection>
       {contractFacts && (
         <ContractFacts

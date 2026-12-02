@@ -1,6 +1,7 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { toast } from 'sonner';
 
 import { VerificationWorkspace, type OrganizationDecision } from './VerificationWorkspace';
 import type { AdminExercise, OrganizationVerificationStatus } from '@/graphql/types/adminExercise.types';
@@ -74,13 +75,18 @@ const exercise = {
   adminReviewNotes: 'Uwaga z toru globalnego',
 } as AdminExercise;
 
-function renderOrganization(status: OrganizationVerificationStatus, overrides: Partial<OrganizationDecision> = {}) {
+function renderOrganization(
+  status: OrganizationVerificationStatus,
+  {
+    canEditPhotos,
+    reloadImages = async () => exercise.images ?? [],
+  }: Partial<Pick<React.ComponentProps<typeof VerificationWorkspace>, 'canEditPhotos' | 'reloadImages'>> = {}
+) {
   const decision: OrganizationDecision = {
     status,
     isBusy: false,
     onApprove: vi.fn().mockResolvedValue(undefined),
     onArchive: vi.fn().mockResolvedValue(undefined),
-    ...overrides,
   };
   render(
     <VerificationWorkspace
@@ -90,7 +96,8 @@ function renderOrganization(status: OrganizationVerificationStatus, overrides: P
       nextExerciseId={null}
       listUrl="/organization/verification"
       buildDetailUrl={(exerciseId) => `/organization/verification/${exerciseId}`}
-      reloadImages={async () => exercise.images ?? []}
+      reloadImages={reloadImages}
+      canEditPhotos={canEditPhotos}
       organizationDecision={decision}
       backTestId="org-verification-back-btn"
     />
@@ -168,5 +175,40 @@ describe('VerificationWorkspace – tor organizacji', () => {
 
     expect(screen.getByTestId('org-verification-archive-btn')).toBeInTheDocument();
     expect(screen.queryByTestId('org-verification-bar-request-changes-btn')).not.toBeInTheDocument();
+    expect(screen.getByTestId('verification-material-photo-1-delete-btn')).toBeEnabled();
+  });
+
+  it('shows the photos without editing actions when the reviewer cannot edit them', () => {
+    renderOrganization('ORG_VERIFIED', { canEditPhotos: false, reloadImages: vi.fn() });
+
+    expect(screen.getByTestId('verification-material-photo-1-preview-btn')).toBeEnabled();
+    expect(screen.getByText('Zdjęcia może edytować zespół tego gabinetu.')).toBeInTheDocument();
+    expect(screen.queryByTestId('verification-material-photo-1-delete-btn')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('verification-material-photo-1-replace-btn')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('verification-material-photo-add-btn')).not.toBeInTheDocument();
+  });
+
+  it('reports a rejected deletion and lets the user retry', async () => {
+    vi.mocked(toast.error).mockClear();
+    let deleteAttempts = 0;
+    apollo.mutate.mockImplementation(async (options?: { variables?: { imageUrl?: string } }) => {
+      if (options?.variables?.imageUrl && deleteAttempts++ === 0) throw new Error('Exercise status changed');
+      return { data: {} };
+    });
+    const reloadImages = vi.fn().mockResolvedValue([]);
+    renderOrganization('PENDING_ORG_REVIEW', { reloadImages });
+    const user = userEvent.setup();
+    const deleteButton = screen.getByTestId('verification-material-photo-1-delete-btn');
+
+    await user.click(deleteButton);
+
+    expect(toast.error).toHaveBeenCalledOnce();
+    expect(toast.error).toHaveBeenCalledWith('Nie udało się usunąć zdjęcia');
+    expect(reloadImages).not.toHaveBeenCalled();
+    expect(deleteButton).toBeEnabled();
+
+    await user.click(deleteButton);
+
+    await waitFor(() => expect(reloadImages).toHaveBeenCalledOnce());
   });
 });
