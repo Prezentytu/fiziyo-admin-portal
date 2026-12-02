@@ -4,8 +4,10 @@
  */
 
 import {
+  difficultyFeedbackFeeling,
+  difficultyFeedbackScore,
   isDiscomfortFeedback,
-  isHardDifficulty,
+  isHardDifficultyFeedback,
   mapDifficultyToFeeling,
   type FeelingType,
 } from '@/features/patients/utils/patientFeedbackScale';
@@ -52,7 +54,10 @@ export interface ExerciseProgressData {
   painLevel?: number | null;
   /** Ból 0–10 (NRS); gdy jest, ma pierwszeństwo przed starą skalą 1–5. */
   painNrs?: number | null;
+  /** Stara trudność 1–5 (1 = za trudne); aplikacja od NRS zapisuje tu 0. */
   difficultyLevel?: number | null;
+  /** Trudność 1 = łatwe … 5 = bardzo trudne; gdy jest, ma pierwszeństwo przed `difficultyLevel`. */
+  difficultyRating?: number | null;
   notes?: string | null;
   patientNotes?: string | null;
   rating?: number | null;
@@ -295,9 +300,7 @@ export function calculateTherapyStatus(
   // Policz trudne treningi
   // Days, not exercise rows: one training with three hard exercises is one hard training.
   const hardCount = new Set(
-    recentProgress
-      .filter((p) => isHardDifficulty(p.difficultyLevel))
-      .map((p) => new Date(p.completedAt!).toDateString())
+    recentProgress.filter(isHardDifficultyFeedback).map((p) => new Date(p.completedAt!).toDateString())
   ).size;
 
   // Sprawdź czy jest dyskomfort
@@ -331,10 +334,10 @@ export function calculateTherapyStatus(
  * inaczej średnia z ocenionych ćwiczeń. Kalendarz i dziennik używają tej samej reguły.
  */
 export function getDayFeeling(dayProgress: ExerciseProgressData[]): FeelingType | null {
-  if (dayProgress.some((p) => isHardDifficulty(p.difficultyLevel))) return 'hard';
-  const rated = dayProgress.filter((p) => p.difficultyLevel && p.difficultyLevel > 0);
-  if (rated.length === 0) return null;
-  return mapDifficultyToFeeling(rated.reduce((sum, p) => sum + (p.difficultyLevel || 0), 0) / rated.length);
+  if (dayProgress.some(isHardDifficultyFeedback)) return 'hard';
+  const scores = dayProgress.map(difficultyFeedbackScore).filter((score): score is number => score !== null);
+  if (scores.length === 0) return null;
+  return mapDifficultyToFeeling(scores.reduce((sum, score) => sum + score, 0) / scores.length);
 }
 
 /** Pierwsza niepusta notatka pacjenta z dnia, niezależnie od tego, które ćwiczenie ją niesie. */
@@ -464,10 +467,10 @@ export function generateHeatmapData(
  * Zwraca dominujące odczucie z ostatnich treningów
  */
 export function getDominantFeeling(progress: ExerciseProgressData[]): FeelingType | null {
-  const completed = progress.filter((p) => p.status === 'completed' && p.difficultyLevel);
+  const completed = progress.filter((p) => p.status === 'completed' && difficultyFeedbackScore(p) !== null);
   if (completed.length === 0) return null;
 
-  const feelings = completed.map((p) => mapDifficultyToFeeling(p.difficultyLevel));
+  const feelings = completed.map(difficultyFeedbackFeeling);
   const counts = { easy: 0, ok: 0, hard: 0 };
 
   feelings.forEach((f) => {
