@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import { formatDateWithTime } from '@/lib/therapyStatus';
 import type { ExerciseProgressData } from '@/lib/therapyStatus';
 
-import { formatFeedbackLevel, formatPainFeedback } from './utils/patientFeedbackScale';
+import { formatDifficultyFeedback, formatPainFeedback } from './utils/patientFeedbackScale';
 
 interface ExerciseExecutionLogProps {
   readonly progress: ExerciseProgressData[];
@@ -71,7 +71,7 @@ export function ExerciseExecutionLog({
               formatMetric('Powt.', execution.completedReps),
               duration ? `Czas: ${duration}` : null,
               formatScaleMetric('Ból', formatPainFeedback(execution)),
-              formatScaleMetric('Trudność', formatFeedbackLevel(execution.difficultyLevel)),
+              formatScaleMetric('Trudność', formatDifficultyFeedback(execution)),
             ].filter((metric): metric is string => Boolean(metric));
 
             return (

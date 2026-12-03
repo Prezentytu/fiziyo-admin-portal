@@ -1,15 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { calculateTherapyStatus, describeTrainingDay, generateHeatmapData, getDayFeeling } from '@/lib/therapyStatus';
 
 import { progressToEvents } from '../EventJournal';
 
 import {
+  difficultyFeedbackFeeling,
+  formatDifficultyFeedback,
   formatFeedbackLevel,
   formatPainFeedback,
   isDiscomfortFeedback,
   isDiscomfortPain,
   isHardDifficulty,
+  isHardDifficultyFeedback,
   mapDifficultyToFeeling,
 } from './patientFeedbackScale';
 
@@ -131,7 +134,10 @@ describe('getDayFeeling', () => {
 
 describe('a day without a difficulty answer', () => {
   it('is not described as an OK training in the calendar', () => {
-    const label = describeTrainingDay({ wellbeing: 'ok', feeling: getDayFeeling([{ id: 'a', status: 'completed', difficultyLevel: 0 }]) });
+    const label = describeTrainingDay({
+      wellbeing: 'ok',
+      feeling: getDayFeeling([{ id: 'a', status: 'completed', difficultyLevel: 0 }]),
+    });
 
     expect(label).not.toMatch(/OK|Lekko/);
     expect(describeTrainingDay({ wellbeing: 'ok', feeling: 'ok' })).toBe('Trening wykonany: OK');
@@ -142,9 +148,18 @@ describe('event journal on a discomfort day', () => {
   it("keeps the patient's note when it sits on another exercise than the pain, whatever the order", () => {
     const completedAt = new Date().toISOString();
     const pain = { id: 'pain', status: 'completed', completedAt, painLevel: 5, patientNotes: '' };
-    const note = { id: 'note', status: 'completed', completedAt, painLevel: 0, patientNotes: 'Kolano bolało przy przysiadzie' };
+    const note = {
+      id: 'note',
+      status: 'completed',
+      completedAt,
+      painLevel: 0,
+      patientNotes: 'Kolano bolało przy przysiadzie',
+    };
 
-    for (const day of [[pain, note], [note, pain]]) {
+    for (const day of [
+      [pain, note],
+      [note, pain],
+    ]) {
       const [today] = progressToEvents(day, 1);
 
       expect(today.type).toBe('discomfort');
@@ -157,5 +172,73 @@ describe('event journal on a discomfort day', () => {
     const [today] = progressToEvents([{ id: 'nrs', status: 'completed', completedAt, painNrs: 8, painLevel: 0 }], 1);
 
     expect(today.type).toBe('discomfort');
+  });
+});
+
+describe('difficulty from the NRS app (B03: difficultyRating, old field 0)', () => {
+  it.each([
+    { rating: 1, feeling: 'easy', hard: false },
+    { rating: 2, feeling: 'easy', hard: false },
+    { rating: 3, feeling: 'ok', hard: false },
+    { rating: 4, feeling: 'hard', hard: true },
+    { rating: 5, feeling: 'hard', hard: true },
+  ])('reads rating $rating (1 = łatwe … 5) as $feeling', ({ rating, feeling, hard }) => {
+    const feedback = { difficultyRating: rating, difficultyLevel: 0 };
+
+    expect(difficultyFeedbackFeeling(feedback)).toBe(feeling);
+    expect(isHardDifficultyFeedback(feedback)).toBe(hard);
+  });
+
+  it('falls back to the old scale when there is no new answer', () => {
+    expect(isHardDifficultyFeedback({ difficultyRating: null, difficultyLevel: 1 })).toBe(true);
+    expect(difficultyFeedbackFeeling({ difficultyLevel: 5 })).toBe('easy');
+    expect(difficultyFeedbackFeeling({ difficultyRating: null, difficultyLevel: 0 })).toBeNull();
+  });
+
+  it('formats the new answer with the app label, so it is not read on the old, reversed scale', () => {
+    expect(formatDifficultyFeedback({ difficultyRating: 4, difficultyLevel: 0 })).toBe('4/5 (trudne)');
+    expect(formatDifficultyFeedback({ difficultyRating: null, difficultyLevel: 2 })).toBe('2/5');
+    expect(formatDifficultyFeedback({ difficultyRating: null, difficultyLevel: 0 })).toBeNull();
+  });
+
+  it('shows the day as hard in the calendar and journal', () => {
+    const day = [
+      { id: 'a', status: 'completed', difficultyRating: 1, difficultyLevel: 0 },
+      { id: 'b', status: 'completed', difficultyRating: 5, difficultyLevel: 0 },
+    ];
+
+    expect(getDayFeeling(day)).toBe('hard');
+    expect(getDayFeeling([{ id: 'c', status: 'completed', difficultyRating: 2, difficultyLevel: 0 }])).toBe('easy');
+  });
+
+  it('averages a day answered on both scales in one direction', () => {
+    const day = [
+      { id: 'old', status: 'completed', difficultyLevel: 5 },
+      { id: 'new', status: 'completed', difficultyRating: 1, difficultyLevel: 0 },
+    ];
+
+    expect(getDayFeeling(day)).toBe('easy');
+  });
+
+  it('counts hard trainings for the therapy status from the new field', () => {
+    // Stały zegar w środku dnia: trening codziennie od startu, także dziś, więc nie ma zaległości o żadnej godzinie.
+    vi.useFakeTimers({ now: new Date(2026, 11, 2, 12, 0, 0) });
+    try {
+      const now = Date.now();
+      const assignment = [{ id: 'assignment-1', status: 'active', startDate: new Date(now - 5 * 864e5).toISOString() }];
+      const progress = [0, 1, 2, 3, 4, 5].map((daysAgo) => ({
+        id: `d${daysAgo}`,
+        status: 'completed',
+        completedAt: new Date(now - daysAgo * 864e5).toISOString(),
+        difficultyRating: 5,
+        difficultyLevel: 0,
+      }));
+      const oldScale = progress.map((p) => ({ ...p, difficultyRating: null, difficultyLevel: 1 }));
+
+      expect(calculateTherapyStatus(oldScale, assignment).reason).toBe('high_difficulty');
+      expect(calculateTherapyStatus(progress, assignment).reason).toBe('high_difficulty');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

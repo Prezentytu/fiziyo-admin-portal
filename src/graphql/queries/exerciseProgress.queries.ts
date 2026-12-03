@@ -14,6 +14,7 @@ export const EXERCISE_PROGRESS_FULL_FRAGMENT = gql`
     completedSets
     completedTime
     difficultyLevel
+    difficultyRating
     notes
     patientNotes
     rating

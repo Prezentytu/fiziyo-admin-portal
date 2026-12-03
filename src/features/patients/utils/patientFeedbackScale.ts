@@ -1,6 +1,7 @@
-// The mobile app asks both questions on a 1–5 scale and stores 0 when the
-// patient skips the answer (fizjo-app exercise-summary screen):
-// pain 1 = lekko … 5 = mocno; difficulty 1 = za trudne … 5 = za łatwe.
+// Starsze buildy aplikacji pytają o oba odczucia w skali 1–5 i zapisują 0, gdy pacjent pomija odpowiedź:
+// ból 1 = lekko … 5 = mocno; trudność (`difficultyLevel`) 1 = za trudne … 5 = za łatwe.
+// Aplikacja od NRS zapisuje ból w `painNrs` (0–10), a trudność w `difficultyRating` (1 = łatwe … 5 = bardzo trudne,
+// null = brak odpowiedzi) i zostawia w starym polu 0. Wiersz ma odpowiedź w jednej skali (fizjo-app DOMAIN_MODEL).
 
 export type FeelingType = 'easy' | 'ok' | 'hard';
 
@@ -56,4 +57,55 @@ export function formatPainFeedback(feedback: { painNrs?: number | null; painLeve
   const nrs = feedback.painNrs;
   if (typeof nrs === 'number' && Number.isFinite(nrs)) return `${nrs}/${PAIN_NRS_MAX}`;
   return formatFeedbackLevel(feedback.painLevel);
+}
+
+/** Trudność 1–5 z aplikacji od NRS od tego poziomu (trudne, bardzo trudne) to ciężki trening (`PatientAttentionRule.HardDifficultyRating`). */
+export const HARD_DIFFICULTY_RATING = 4;
+
+/** Podpisy jak w aplikacji pacjenta (`DIFFICULTY_RATING_LABELS`), dla oceny 1…5. */
+export const DIFFICULTY_RATING_LABELS = ['Łatwe', 'Raczej łatwe', 'W sam raz', 'Trudne', 'Bardzo trudne'] as const;
+
+export interface DifficultyFeedback {
+  /** Nowa skala: 1 = łatwe … 5 = bardzo trudne; null = brak odpowiedzi. */
+  difficultyRating?: number | null;
+  /** Stara skala: 1 = za trudne … 5 = za łatwe; 0 = brak odpowiedzi. */
+  difficultyLevel?: number | null;
+}
+
+function ratingOf(feedback: DifficultyFeedback): number | null {
+  const rating = feedback.difficultyRating;
+  return typeof rating === 'number' && Number.isFinite(rating) && rating > 0 ? rating : null;
+}
+
+/**
+ * Trudność w kierunku starej skali (1 = za trudne … 5 = za łatwe), tylko do liczenia odczucia w portalu:
+ * pozwala uśrednić dzień z odpowiedziami w obu skalach. Danych nie przeliczamy (R-5).
+ */
+export function difficultyFeedbackScore(feedback: DifficultyFeedback): number | null {
+  const rating = ratingOf(feedback);
+  if (rating !== null) return PATIENT_FEEDBACK_SCALE_MAX + 1 - rating;
+  return isAnswered(feedback.difficultyLevel) ? feedback.difficultyLevel : null;
+}
+
+/** Ciężki trening w jednej odpowiedzi: nowa skala, gdy pacjent w niej odpowiedział, inaczej stara (jak `IsDifficultySignal`). */
+export function isHardDifficultyFeedback(feedback: DifficultyFeedback): boolean {
+  const rating = ratingOf(feedback);
+  if (rating !== null) return rating >= HARD_DIFFICULTY_RATING;
+  return isHardDifficulty(feedback.difficultyLevel);
+}
+
+export function difficultyFeedbackFeeling(feedback: DifficultyFeedback): FeelingType | null {
+  return mapDifficultyToFeeling(difficultyFeedbackScore(feedback));
+}
+
+/** Trudność do pokazania terapeucie: nowa skala z podpisem z aplikacji (skale są odwrotne), inaczej stara 1–5. */
+export function formatDifficultyFeedback(feedback: DifficultyFeedback): string | null {
+  const rating = ratingOf(feedback);
+  if (rating !== null) {
+    const label = DIFFICULTY_RATING_LABELS[Math.round(rating) - 1];
+    return label
+      ? `${rating}/${PATIENT_FEEDBACK_SCALE_MAX} (${label.toLowerCase()})`
+      : `${rating}/${PATIENT_FEEDBACK_SCALE_MAX}`;
+  }
+  return formatFeedbackLevel(feedback.difficultyLevel);
 }
