@@ -29,6 +29,7 @@ import {
   formatSetCount,
   toggleWeekDay,
   unsentEntries,
+  weekContentReady,
   weekOverview,
   weekPlanLabel,
   weekReady,
@@ -110,7 +111,8 @@ export function WeekPlanCard({ spec, testId, messageId, chosen }: CardProps<'Wee
   );
   const overview = weekOverview(week);
   const rest = unsentEntries(week, sentSetIds);
-  const contentReady = setsReady && !loading && detailsReady;
+  const contentReady =
+    setsReady && !loading && detailsReady && weekContentReady(rest, (setId) => itemsOf(setId)?.length ?? null);
   const canSend = Boolean(patient) && weekReady(week) && contentReady && !sending && !isSent && !isCancelled;
   const { endDate } = resolvePlanDates({ ...period, rhythm: 'daily' });
   const setLabel = (setId: string) => setsById.get(setId)?.name ?? 'Zestaw niedostępny';
@@ -121,14 +123,17 @@ export function WeekPlanCard({ spec, testId, messageId, chosen }: CardProps<'Wee
     for (const entry of rest) {
       const set = setsById.get(entry.setId);
       const items = itemsOf(entry.setId);
-      if (!set || !items || items.length === 0) continue;
-      const draft: SetDraftPayload = {
-        name: proposeDraftName({ setName: set.name, avoid: patientNames }),
-        patientId: patient.id,
-        sourceSetId: set.id,
-        items,
-      };
-      const result = await send(organizationId, patient.id, draft, entryPlan(period, entry));
+      // `canSend` wymaga treści każdego zestawu; gdyby zniknęła w trakcie, to stop jak przy błędzie, nie „Wysłane”.
+      const draft: SetDraftPayload | null =
+        set && items && items.length > 0
+          ? {
+              name: proposeDraftName({ setName: set.name, avoid: patientNames }),
+              patientId: patient.id,
+              sourceSetId: set.id,
+              items,
+            }
+          : null;
+      const result = draft ? await send(organizationId, patient.id, draft, entryPlan(period, entry)) : null;
       if (!result) {
         if (done.length > 0) markChosen(messageId, `${PARTIAL_PREFIX}${done.join(',')}`);
         return;

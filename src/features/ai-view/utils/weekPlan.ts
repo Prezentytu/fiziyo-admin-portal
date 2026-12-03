@@ -76,6 +76,17 @@ export function weekReady(week: readonly WeekEntry[]): boolean {
   return week.length > 0 && week.every((entry) => entry.days.length > 0);
 }
 
+/**
+ * Every set still to send has exercises: a set gone from the catalog (`null`) or an empty one would be skipped
+ * by the send, and the card would say „Wysłane” for a plan the patient does not have.
+ */
+export function weekContentReady(
+  entries: readonly WeekEntry[],
+  exerciseCountOf: (setId: string) => number | null
+): boolean {
+  return entries.every((entry) => (exerciseCountOf(entry.setId) ?? 0) > 0);
+}
+
 /** The schedule one set is assigned with: the shared period and the set's own days. */
 export function entryPlan(period: WeekPeriod, entry: WeekEntry): SchedulePlan {
   return planWithDays({ ...period, rhythm: 'daily' }, entry.days);

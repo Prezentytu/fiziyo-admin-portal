@@ -7,6 +7,7 @@ import {
   normalizeWeek,
   toggleWeekDay,
   unsentEntries,
+  weekContentReady,
   weekOverview,
   weekPlanLabel,
   weekReady,
@@ -46,6 +47,21 @@ describe('weekPlan (SPEC-067)', () => {
       ])
     ).toBe(false);
     expect(weekReady([])).toBe(false);
+  });
+
+  it('is not ready to send while a set to send is missing from the catalog or empty', () => {
+    const week = [
+      { setId: 's1', days: ['monday' as const] },
+      { setId: 's2', days: ['tuesday' as const] },
+    ];
+    const counts: Record<string, number | null> = { s1: 3, s2: 2 };
+    const countOf = (setId: string) => counts[setId] ?? null;
+    expect(weekContentReady(week, countOf)).toBe(true);
+    expect(weekContentReady(week, (setId) => (setId === 's2' ? null : countOf(setId)))).toBe(false);
+    expect(weekContentReady(week, (setId) => (setId === 's2' ? 0 : countOf(setId)))).toBe(false);
+    expect(weekContentReady(unsentEntries(week, ['s2']), (setId) => (setId === 's2' ? null : countOf(setId)))).toBe(
+      true
+    );
   });
 
   it('assigns each set with the shared period and its own days', () => {
