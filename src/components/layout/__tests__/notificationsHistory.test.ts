@@ -49,6 +49,33 @@ describe('notificationsHistory', () => {
     expect(mergeNotificationsHistory([old], active, NOW)).toEqual([old]);
   });
 
+  it('keeps a long-active notification when newer read ones fill the limit', () => {
+    const longActive = entry('patient:1', NOW - 7 * DAY, 'Ból 8/10', true);
+    const read = Array.from({ length: NOTIFICATIONS_HISTORY_LIMIT + 2 }, (_, i) => entry(`k${i}`, NOW - i * 1000));
+    const active = [{ key: longActive.key, text: longActive.text, href: longActive.href }];
+    const history = mergeNotificationsHistory([longActive, ...read], active, NOW);
+
+    expect(history.find((e) => e.key === longActive.key)).toEqual(longActive);
+    expect(readNotifications(history)).toHaveLength(NOTIFICATIONS_HISTORY_LIMIT);
+  });
+
+  it('leaves entries of a source that has not loaded yet as they were, so a reload keeps their arrival time', () => {
+    const duplicate = entry('duplicate:s1', NOW - DAY, 'Przysiad: wycofano zgłoszenie jako duplikat', true);
+    const patient = entry('patient:1', NOW - DAY, 'Ból 8/10', true);
+    const patientsOnly = new Set(['patient']);
+
+    const beforeDuplicates = mergeNotificationsHistory([duplicate, patient], [], NOW, patientsOnly);
+    expect(beforeDuplicates).toEqual([duplicate, { ...patient, active: false }]);
+
+    const afterDuplicates = mergeNotificationsHistory(
+      beforeDuplicates,
+      [{ key: duplicate.key, text: duplicate.text, href: duplicate.href }],
+      NOW + 1000,
+      new Set(['patient', 'duplicate'])
+    );
+    expect(afterDuplicates.find((e) => e.key === duplicate.key)).toEqual(duplicate);
+  });
+
   it('drops entries older than the retention window and caps the list, newest first', () => {
     const old = entry('old', NOW - NOTIFICATIONS_HISTORY_MAX_AGE_MS - 1);
     const many = Array.from({ length: NOTIFICATIONS_HISTORY_LIMIT + 5 }, (_, i) => entry(`k${i}`, NOW - i * 1000));

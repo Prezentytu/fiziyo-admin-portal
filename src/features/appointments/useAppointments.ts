@@ -33,6 +33,11 @@ export function useAppointmentAccess() {
 
 /** Licznik próśb czekających na wywołującego (menu, dzwonek). Odpytanie co 2 min jak sygnały pacjentów. */
 export function useAppointmentRequestsOpenCount(enabled: boolean): number {
+  return useAppointmentRequestsOpenCountState(enabled).count;
+}
+
+/** Jak `useAppointmentRequestsOpenCount`; `loaded` jest fałszem, dopóki włączony licznik nie przyszedł z API. */
+export function useAppointmentRequestsOpenCountState(enabled: boolean): { count: number; loaded: boolean } {
   const { data } = useQuery(GET_APPOINTMENT_REQUESTS_OPEN_COUNT_QUERY, {
     skip: !enabled,
     fetchPolicy: 'cache-and-network',
@@ -40,5 +45,8 @@ export function useAppointmentRequestsOpenCount(enabled: boolean): number {
     skipPollAttempt: () => document.hidden,
     errorPolicy: 'all',
   });
-  return enabled ? appointmentsBadge(data?.appointmentRequestsOpenCount) : 0;
+  return {
+    count: enabled ? appointmentsBadge(data?.appointmentRequestsOpenCount) : 0,
+    loaded: !enabled || data !== undefined,
+  };
 }

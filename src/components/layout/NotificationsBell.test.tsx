@@ -21,7 +21,7 @@ vi.mock('@/features/support/useSupport', () => ({
   }),
 }));
 vi.mock('@/features/whats-new/useReleaseNotes', () => ({
-  useUnseenReleaseNote: () => null,
+  useUnseenReleaseNoteState: () => ({ note: null, loaded: true }),
   useMarkReleaseNoteSeen: () => vi.fn(),
 }));
 vi.mock('next/link', () => ({
