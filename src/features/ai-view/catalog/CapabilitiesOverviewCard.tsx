@@ -122,6 +122,7 @@ export function CapabilitiesOverviewCard({ testId }: CardProps<'ProductHelp'>) {
         <FeedbackDialog
           isOpen
           onClose={() => setFeedbackOpen(false)}
+          initialType="suggestion"
           initialDescription="Potrzeba z czatu: "
           screenName="Czat w portalu (przegląd możliwości)"
         />
