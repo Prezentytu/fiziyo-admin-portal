@@ -20,6 +20,11 @@ function timeOf(value: string | null | undefined): number {
   return Number.isNaN(time) ? 0 : time;
 }
 
+/** Nazwa pacjenta w dzwonku: imię i nazwisko, potem e-mail. */
+export function patientSignalName(item: Pick<OrganizationPatientDto, 'patient'>): string {
+  return item.patient.fullname || item.patient.email || 'Pacjent';
+}
+
 /**
  * Dzwonek: pacjenci z sygnałem od siebie (ból, trudność, notatka) od ostatniego przejrzenia, najświeższy
  * na górze. Sama nieaktywność nie dzwoni, bo jest na liście (SPEC-039, D-4). Fizjoterapeuta z własnymi
@@ -35,7 +40,7 @@ export function selectPatientSignals(
     .filter((item) => !hasOwnPatients || item.therapist?.id === therapistId)
     .map((item) => ({
       patientId: item.patient.id,
-      name: item.patient.fullname || item.patient.email || 'Pacjent',
+      name: patientSignalName(item),
       activity: getPatientActivityStatus(item.lastActivity, now, item.attention),
     }))
     .filter((item) => item.activity.hasPatientSignal)

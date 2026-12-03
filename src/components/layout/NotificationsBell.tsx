@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery } from '@apollo/client/react';
 import { useUser } from '@clerk/nextjs';
@@ -15,11 +15,12 @@ import { DUPLICATE_REVIEW_NOTES_PREFIX, duplicateReviewReason } from '@/features
 import {
   canMarkSignalsReviewed,
   PATIENT_SIGNALS_POLL_MS,
+  patientSignalName,
   selectPatientSignals,
 } from '@/features/patients/utils/patientSignals';
 import { useAppointmentAccess, useAppointmentRequestsOpenCount } from '@/features/appointments/useAppointments';
 import { APPOINTMENTS_PATH } from '@/features/appointments/utils/appointments';
-import { useSupportUnreadCount } from '@/features/support/useSupport';
+import { useSupportUnreadCountState } from '@/features/support/useSupport';
 import { SUPPORT_PATH, supportTabUnread } from '@/features/support/utils/support';
 import { useMarkReleaseNoteSeen, useUnseenReleaseNote } from '@/features/whats-new/useReleaseNotes';
 import {
@@ -34,6 +35,17 @@ import { GET_USER_BY_CLERK_ID_QUERY } from '@/graphql/queries/users.queries';
 import type { DuplicateSubmissionNoticesResponse } from '@/graphql/types/exercise.types';
 import type { OrganizationPatientsResponse, UserByClerkIdResponse } from '@/types/apollo';
 
+import {
+  formatNotificationTime,
+  mergeNotificationsHistory,
+  notificationsHistoryStorageKey,
+  parseNotificationsHistory,
+  readNotifications,
+  sameNotificationsHistory,
+  type NotificationEntry,
+  type NotificationHistoryEntry,
+} from './notificationsHistory';
+
 export function NotificationsBell() {
   const { user } = useUser();
   const { currentOrganization } = useOrganization();
@@ -44,6 +56,7 @@ export function NotificationsBell() {
     <ScopedNotificationsBell
       key={scope}
       storageKey={`fiziyo:seen-duplicate-submissions:${scope}`}
+      historyStorageKey={notificationsHistoryStorageKey(scope)}
       clerkId={user?.id}
       organizationId={organizationId}
       role={currentOrganization?.role}
@@ -60,19 +73,30 @@ function loadSeenDuplicateSubmissions(storageKey: string): string[] {
   }
 }
 
+function loadNotificationsHistory(storageKey: string): NotificationHistoryEntry[] {
+  try {
+    return parseNotificationsHistory(window.localStorage.getItem(storageKey));
+  } catch {
+    return [];
+  }
+}
+
 function ScopedNotificationsBell({
   storageKey,
+  historyStorageKey,
   clerkId,
   organizationId,
   role,
 }: {
   storageKey: string;
+  historyStorageKey: string;
   clerkId?: string;
   organizationId?: string;
   role?: string | null;
 }) {
   const [open, setOpen] = useState(false);
   const [seenDuplicateIds, setSeenDuplicateIds] = useState(() => loadSeenDuplicateSubmissions(storageKey));
+  const [history, setHistory] = useState(() => loadNotificationsHistory(historyStorageKey));
 
   const { data: userData } = useQuery<UserByClerkIdResponse>(GET_USER_BY_CLERK_ID_QUERY, {
     variables: { clerkId },
@@ -123,11 +147,61 @@ function ScopedNotificationsBell({
   const releaseNote = useUnseenReleaseNote();
   const markReleaseSeen = useMarkReleaseNoteSeen();
   const sentRelease = releaseNote?.notified ? releaseNote : null;
-  const supportCount = useSupportUnreadCount();
+  const supportState = useSupportUnreadCountState();
+  const supportCount = supportState.count;
   const teamMessages = supportTabUnread(supportCount, 'CONVERSATIONS');
   const appointmentRequests = useAppointmentRequestsOpenCount(Boolean(useAppointmentAccess().settings));
-  const count =
-    notificationsBellCount(signals.length, releaseNote, teamMessages > 0) + duplicates.length + appointmentRequests;
+  // Wiadomość od zespołu ma licznik na ikonie Wsparcia obok; w dzwonku zostaje wiersz bez drugiej czerwonej kropki.
+  const count = notificationsBellCount(signals.length, releaseNote) + duplicates.length + appointmentRequests;
+
+  const activeEntries: NotificationEntry[] = [
+    ...(sentRelease
+      ? [
+          {
+            key: `release:${sentRelease.id}`,
+            text: `Nowa wersja portalu: ${sentRelease.title}`,
+            href: releaseNoteHref(sentRelease.id),
+          },
+        ]
+      : []),
+    ...(teamMessages > 0 ? [{ key: 'support', text: 'Wiadomość od zespołu FiziYo', href: SUPPORT_PATH }] : []),
+    ...(appointmentRequests > 0 ? [{ key: 'appointments', text: 'Prośba o wizytę', href: APPOINTMENTS_PATH }] : []),
+    ...duplicates.map(({ id, original }) => ({
+      key: `duplicate:${id}`,
+      text: `${original.name}: wycofano zgłoszenie jako duplikat`,
+      href: `/exercises/${encodeURIComponent(original.id)}`,
+    })),
+    ...signals.map((item) => ({
+      key: `patient:${item.patientId}`,
+      // Bez imienia: do przeglądarki trafia tylko id, imię dobieramy przy wyświetlaniu.
+      text: item.activity.label,
+      href: `/patients/${item.patientId}`,
+    })),
+  ];
+  // Zapis dopiero po wczytaniu list, żeby chwila ładowania nie oznaczyła wszystkiego jako przeczytane.
+  const historyReady = patients !== undefined && (supportCount !== null || supportState.failed);
+  const activeKey = JSON.stringify(activeEntries);
+  useEffect(() => {
+    if (!historyReady) return;
+    setHistory((current) => {
+      const next = mergeNotificationsHistory(current, JSON.parse(activeKey) as NotificationEntry[], Date.now());
+      if (sameNotificationsHistory(current, next)) return current;
+      try {
+        window.localStorage.setItem(historyStorageKey, JSON.stringify(next));
+      } catch {
+        // Bez localStorage historia żyje do odświeżenia strony.
+      }
+      return next;
+    });
+  }, [activeKey, historyReady, historyStorageKey]);
+  const patientNames = new Map(patients?.map((item) => [item.patient.id, patientSignalName(item)]));
+  const readEntries = readNotifications(history).flatMap((entry) => {
+    if (!entry.key.startsWith('patient:')) return [entry];
+    const name = patientNames.get(entry.key.slice('patient:'.length));
+    // Pacjent spoza listy gabinetu (usunięty, inny gabinet) nie wraca do dzwonka.
+    return name ? [{ ...entry, text: `${name}: ${entry.text}` }] : [];
+  });
+  const now = Date.now();
 
   const openDuplicate = (submissionId: string) => {
     const next = [...new Set([...loadSeenDuplicateSubmissions(storageKey), ...seenDuplicateIds, submissionId])];
@@ -172,6 +246,9 @@ function ScopedNotificationsBell({
         className="max-h-[min(32rem,80vh)] w-80 overflow-y-auto p-0"
         data-testid="nav-notifications-panel"
       >
+        <h2 className="border-b-[0.5px] border-hairline px-4 py-3 text-[15px] font-semibold text-foreground">
+          Powiadomienia
+        </h2>
         {sentRelease && (
           <Link
             href={releaseNoteHref(sentRelease.id)}
@@ -225,9 +302,9 @@ function ScopedNotificationsBell({
         )}
         {duplicates.length > 0 && (
           <section aria-label="Zgłoszenia ćwiczeń do FiziYo">
-            <h2 className="border-b-[0.5px] border-hairline px-4 py-3 text-[15px] font-semibold text-foreground">
+            <h3 className="border-b-[0.5px] border-hairline px-4 pt-3 pb-2 text-[13px] font-semibold text-label-secondary">
               Zgłoszenia ćwiczeń do FiziYo
-            </h2>
+            </h3>
             <ul>
               {duplicates.map(({ id, original, reason }) => (
                 <li key={id} className="border-b-[0.5px] border-hairline">
@@ -251,9 +328,9 @@ function ScopedNotificationsBell({
             Nie udało się wczytać decyzji dotyczących zgłoszeń ćwiczeń.
           </p>
         )}
-        <h2 className="border-b-[0.5px] border-hairline px-4 py-3 text-[15px] font-semibold text-foreground">
+        <h3 className="border-b-[0.5px] border-hairline px-4 pt-3 pb-2 text-[13px] font-semibold text-label-secondary">
           Zgłoszenia pacjentów
-        </h2>
+        </h3>
         {!patients ? (
           <p className="px-4 py-5 text-[13px] text-label-secondary" data-testid="nav-notifications-unavailable">
             {error ? 'Nie udało się wczytać zgłoszeń. Spróbuj ponownie za chwilę.' : 'Wczytywanie zgłoszeń…'}
@@ -293,6 +370,30 @@ function ScopedNotificationsBell({
               </li>
             ))}
           </ul>
+        )}
+        {readEntries.length > 0 && (
+          <section aria-label="Wcześniejsze powiadomienia" data-testid="nav-notifications-history">
+            <h3 className="border-t-[0.5px] border-hairline px-4 pt-3 pb-1 text-[13px] font-semibold text-label-tertiary">
+              Wcześniej
+            </h3>
+            <ul className="pb-2">
+              {readEntries.map((entry) => (
+                <li key={entry.key}>
+                  <Link
+                    href={entry.href}
+                    onClick={() => setOpen(false)}
+                    className="flex items-baseline gap-2 px-4 py-1.5 text-[13px] text-label-tertiary hover:bg-fill-tertiary hover:text-label-secondary"
+                    data-testid="nav-notifications-history-item"
+                  >
+                    <span className="min-w-0 flex-1 truncate">{entry.text}</span>
+                    <time className="shrink-0 text-[12px]" dateTime={new Date(entry.at).toISOString()}>
+                      {formatNotificationTime(entry.at, now)}
+                    </time>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
       </PopoverContent>
     </Popover>

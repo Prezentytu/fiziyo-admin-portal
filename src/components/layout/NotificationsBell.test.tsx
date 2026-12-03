@@ -14,7 +14,12 @@ vi.mock('@clerk/nextjs', () => ({ useUser: () => ({ user: { id: 'clerk-1' } }) }
 vi.mock('@/contexts/OrganizationContext', () => ({
   useOrganization: () => ({ currentOrganization: { organizationId: 'org-1', role: 'therapist' } }),
 }));
-vi.mock('@/features/support/useSupport', () => ({ useSupportUnreadCount: () => null }));
+vi.mock('@/features/support/useSupport', () => ({
+  useSupportUnreadCountState: () => ({
+    count: { conversations: 0, reports: 0, total: 0, replyRequested: false, enabled: false },
+    failed: false,
+  }),
+}));
 vi.mock('@/features/whats-new/useReleaseNotes', () => ({
   useUnseenReleaseNote: () => null,
   useMarkReleaseNoteSeen: () => vi.fn(),
@@ -81,12 +86,14 @@ function renderBell() {
                 {
                   id: 'submission-1',
                   sourceOrganizationExerciseId: 'org-exercise-1',
-                  adminReviewNotes: '[POTENTIAL_DUPLICATE] To ćwiczenie jest już w bazie jako „Przysiad przy ścianie” (ID: catalog-1).',
+                  adminReviewNotes:
+                    '[POTENTIAL_DUPLICATE] To ćwiczenie jest już w bazie jako „Przysiad przy ścianie” (ID: catalog-1).',
                 },
                 {
                   id: 'submission-2',
                   sourceOrganizationExerciseId: 'other-org-exercise',
-                  adminReviewNotes: '[POTENTIAL_DUPLICATE] To ćwiczenie jest już w bazie jako „Mostek” (ID: catalog-2).',
+                  adminReviewNotes:
+                    '[POTENTIAL_DUPLICATE] To ćwiczenie jest już w bazie jako „Mostek” (ID: catalog-2).',
                 },
               ],
             },
@@ -119,4 +126,10 @@ it('powiadamia zgłaszającego o duplikacie z wybranej organizacji i odsyła do 
 
   await user.click(notice);
   expect(screen.queryByTestId('nav-notifications-count')).not.toBeInTheDocument();
+
+  // Przeczytane nie znika: zostaje jedną szarą linijką w „Wcześniej”, z linkiem do ćwiczenia.
+  await user.click(screen.getByTestId('nav-notifications-btn'));
+  const earlier = await screen.findByTestId('nav-notifications-history-item');
+  expect(earlier).toHaveTextContent('Mój przysiad: wycofano zgłoszenie jako duplikat');
+  expect(earlier).toHaveAttribute('href', '/exercises/org-exercise-1');
 });
