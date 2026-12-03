@@ -8,6 +8,8 @@ export const productHelpSchema = z.object({
     'clinic',
     'company-profile',
     'organizations',
+    'appointments',
+    'finances',
     'visibility',
     'collaboration',
     'team',
@@ -89,11 +91,42 @@ function continuedTopic(text: string, previous?: ProductHelpTopic): ProductHelpT
   }
 }
 
+// Guard przed przejęciem pytań porównawczych, wyjaśniających role/zasady albo ściągawek z kilku miejsc przez kartę jednego tematu.
+const EXPLANATORY_OR_CHEATSHEET =
+  /\broznic\w*\s+miedzy\b|\bczym\s+sie\s+rozni\w*\b|\bkiedy\s+(?:dodac|wybrac|zalozyc)\b|\bjakie\s+(?:sa|mamy)\s+role\b|\bsciagawk\w*\b/;
+
+function countPortalDomains(text: string): number {
+  const detectors: RegExp[] = [
+    /\bplacowk\w*\b|\blokali\w*|\bdrug\w*\s+gabinet/,
+    /\b(?:przelacz\w*\s+(?:aktywn\w*\s+)?organizacj|osobn\w*\s+organizacj|drug\w*\s+organizacj|dolacz\w*\s+do\s+(?:innej|nowej|drugiej)\s+organizacj|moje\s+organizacj|dwoch\s+(?:roznych\s+)?gabinet)\b/,
+    /\bprofil\w*\s+firmy|\blogo\b/,
+    /\bwidocznosc\w*\s+pacjent/,
+    /\brol[aei]\b|\bzespol\w*\b|\bpracownik\w*/,
+    /\bwizyt\w*\b/,
+    /\bfinans\w*\b|\brozliczeni\w*\b|\bzarobk\w*\b|\bwyplat\w*\b/,
+    /\bkredyt\w*\b/,
+    /\bnagrod\w*\b/,
+    /\bpolec\w*\s+fiziyo|\blink\w*\s+polecaj/,
+    /\bblisk\w*\b|\bprofile\s+rodzin|\bna\s+koncie\s+blisk/,
+    /\bkod\w*\s+qr|\bbez\s+smartfon\w*|\bpdf\b/,
+    /\bweryfikacj\w*\b/,
+    /\btag(?:i|ow|ach|ami)?\b/,
+    /\bkosz(?:u|a|em|y)?\b/,
+    /\bimport\w*\b/,
+    /\bwsparci\w*\b/,
+    /\bco\s+nowego\b/,
+  ];
+  return detectors.reduce((count, pattern) => count + (pattern.test(text) ? 1 : 0), 0);
+}
+
 function helpTopic(text: string): ProductHelpTopic | undefined {
   // 0. SPEC-073 / S01: pytania o możliwości asystenta i pierwszy kontakt — karta przeglądu za 0 kredytów.
   // Zakotwiczone do całej wiadomości: „Od czego zacząć ćwiczenia po ACL?” czy „Co możesz zrobić z tym zestawem?”
   // to pytania merytoryczne i zostają dla Asystenta.
   if (CAPABILITIES_QUESTION.test(text)) return 'capabilities-overview';
+
+  // Pytania porównawcze, o role albo łączące >= 2 obszary portalu przekazujemy do AI (odpowie ze wszystkimi ścieżkami).
+  if (EXPLANATORY_OR_CHEATSHEET.test(text) || countPortalDomains(text) >= 2) return undefined;
 
   // 1. Co nowego / release notes (SPEC-071 / S24b: również naturalne parafrazy bez końca linii).
   // Guard na całym bloku: „co się zmieniło u Anny”, „zmiany w planie Anny”, „aplikacji pacjenta Anny” to pytania o pacjenta.
@@ -200,6 +233,28 @@ function helpTopic(text: string): ProductHelpTopic | undefined {
       /\bjak\s+(?:przekazac|udostepnic|wydrukowac)\s+(?:plan|zestaw)\b.{0,30}\b(?:pdf|qr|telefon|papier|kart)/.test(text))
   )
     return 'patient-access-qr';
+
+  if (
+    /\b(?:prosb\w*\s+o\s+wizyt\w*|jak\s+pacjen\w*\s+(?:umawiaj\w*|pros\w*)\s+(?:o\s+)?wizyt\w*|ustawieni\w*\s+(?:umawiania\s+)?wizyt\w*|kalendarz\w*\s+wizyt\w*)\b/.test(
+      text
+    ) &&
+    !/\b(?:umow|przeloz|odwolaj)\b.*\bwizyt/.test(text) &&
+    !CREATE_SET_OR_PATIENT.test(text) &&
+    !/\bu\s+(?!was\b|nas\b|ciebie\b|siebie\b)[a-z]{2,}|\bplan(?:ie|u|em)?\b|\bpacjent(?:a|ki|ow)?\s+(?!umawia|pros)[a-z]{3,}/.test(
+      text
+    )
+  )
+    return 'appointments';
+
+  if (
+    /\b(?:finanse|finansow\w*|rozliczeni\w*\s+(?:gabinet|miesi|platn|z\s+fiziyo)|dane\s+do\s+faktur\w*\s+vat|efektywnosc\s+zespolu|zarobk\w*|wyplat\w*)\b/.test(
+      text
+    ) &&
+    !/\b(?:wystaw\w*|zrob\w*|wygeneruj\w*)\s+faktur/.test(text) &&
+    !CREATE_SET_OR_PATIENT.test(text) &&
+    !PATIENT_SPECIFIC.test(text)
+  )
+    return 'finances';
 
   if (
     /instrukcj\w* (?:obslugi |do )?(?:dla pacjent|aplikacj)|przewodnik (?:po aplikacji|dla pacjent)/.test(text) &&

@@ -13,8 +13,24 @@ export const NAVIGATE_ROUTES = {
   'patient-new': { href: '/patients', label: 'Dodaj pacjenta' },
   'exercise-sets': { href: '/exercise-sets', label: 'Zestawy' },
   exercises: { href: '/exercises', label: 'Ćwiczenia' },
+  'exercise-tags': { href: '/exercises/tags', label: 'Tagi ćwiczeń' },
   verification: { href: '/verification', label: 'Weryfikacja' },
+  organization: { href: '/organization', label: 'Zespół i organizacja' },
+  'organization-clinics': { href: '/organization?tab=clinics', label: 'Placówki' },
+  'organization-invitations': { href: '/organization?tab=invitations', label: 'Zaproszenia' },
+  'organization-verification': { href: '/organization/verification', label: 'Weryfikacja organizacji' },
   settings: { href: '/settings', label: 'Ustawienia' },
+  'settings-organization': { href: '/settings?tab=organization', label: 'Profil firmy i widoczność' },
+  'settings-organizations': { href: '/settings?tab=organizations', label: 'Twoje organizacje' },
+  'settings-accessibility': { href: '/settings?tab=accessibility', label: 'Wygląd i tryb czatu' },
+  'settings-whats-new': { href: '/settings?tab=whats-new', label: 'Co nowego' },
+  'settings-referrals': { href: '/settings?tab=referrals', label: 'Polecenia' },
+  appointments: { href: '/appointments', label: 'Wizyty' },
+  finances: { href: '/finances', label: 'Finanse' },
+  rewards: { href: '/rewards', label: 'Nagrody' },
+  support: { href: '/wsparcie', label: 'Wsparcie' },
+  trash: { href: '/kosz', label: 'Kosz' },
+  import: { href: '/import', label: 'Import dokumentów' },
 } as const;
 
 export type NavigateRoute = keyof typeof NAVIGATE_ROUTES;
@@ -436,6 +452,12 @@ const GENERIC_FEATURE_REQUEST: MissingCapability = {
     'Potrzebuję w Fizjoasystencie nowej funkcji lub usprawnienia, którego teraz nie obsługuje (opisz krótko cel gabinetowy, bez danych pacjenta): ',
 };
 
+const CAPABILITIES_OVERVIEW_REQUEST =
+  /\b(?:co\s+(?:dok[łl]adnie\s+)?(?:potrafisz|umiesz|mo[żz]esz)|jakie\s+funkcje\b.*\bobs[łl]ugujesz)\b/iu;
+
+const EXPLICIT_MISSING_ASK =
+  /\b(?:sms|esemes|faktur|rachunk|eksport|csv|excel|xlsx|znanylekarz|booksy|kalendarz|terminarz|notatk\w*\s+z\s+wizyt|czat\s+z\s+pacjent|automatycz\w*\s+faz)\b/iu;
+
 /**
  * Kliencki detektor zapasowy `FeatureRequestCta` (SPEC-075 / H-W4 + SPEC-076 pkt 4): gdy model odmówi
  * nieobsługiwanej funkcji (także spoza predefiniowanej listy kategorii), pokazujemy CTA propozycji
@@ -446,9 +468,15 @@ export function inferMissingCapabilityFromRefusal(
   replyText?: string
 ): MissingCapability | undefined {
   if (!replyText || !REFUSAL_PHRASE.test(replyText)) return undefined;
+  // Ogólne pytanie „co potrafisz?”, gdy odpowiedź tylko wymienia ograniczenia, nie otwiera banera brakującej funkcji.
+  if (CAPABILITIES_OVERVIEW_REQUEST.test(requestText) && !EXPLICIT_MISSING_ASK.test(requestText)) return undefined;
   const combined = `${requestText}\n${replyText}`;
-  const matched = CAPABILITY_RULES.find((rule) => rule.pattern.test(combined))?.capability;
+  const matched = CAPABILITY_RULES.find((rule) => {
+    if (rule.capability.code === 'visit-scheduling' && /\/appointments\b/i.test(replyText)) return false;
+    return rule.pattern.test(combined);
+  })?.capability;
   if (matched) return matched;
   if (CLINICAL_SAFETY_REFUSAL.test(combined)) return undefined;
+  if (/\/appointments\b/i.test(replyText)) return undefined;
   return GENERIC_FEATURE_REQUEST;
 }

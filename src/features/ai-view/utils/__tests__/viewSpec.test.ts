@@ -240,4 +240,32 @@ describe('parseDispatchReply', () => {
       },
     });
   });
+
+  it('accepts extended portal and organization Navigate routes and avoids false B01 missingCapability banner', () => {
+    expect(toChatViewSpec({ component: 'Navigate', route: 'appointments' })).toEqual({
+      component: 'Navigate',
+      route: 'appointments',
+    });
+    expect(toChatViewSpec({ component: 'Navigate', route: 'organization-clinics' })).toEqual({
+      component: 'Navigate',
+      route: 'organization-clinics',
+    });
+    expect(toChatViewSpec({ component: 'Navigate', route: 'finances' })).toEqual({
+      component: 'Navigate',
+      route: 'finances',
+    });
+
+    expect(
+      inferMissingCapabilityFromRefusal(
+        'Co potrafisz jako asystent FiziYo? Jakie funkcje aplikacji pacjenta, podglądu i planowania obsługujesz?',
+        'Czego jeszcze nie umiem: SMS-ów, faktur i czatu z pacjentem.'
+      )
+    ).toBeUndefined();
+    expect(
+      inferMissingCapabilityFromRefusal(
+        'Jak pacjenci proszą o wizytę?',
+        'W tym czacie nie umawiam wizyt bezpośrednio — ustawisz tryb pod /appointments.'
+      )
+    ).toBeUndefined();
+  });
 });

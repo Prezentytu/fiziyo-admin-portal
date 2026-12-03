@@ -37,6 +37,14 @@ const NAVIGATE_TARGETS: Array<[RegExp, NavigateRoute]> = [
   [/zestaw/, 'exercise-sets'],
   [/cwiczen|katalog/, 'exercises'],
   [/weryfikac/, 'verification'],
+  [/wizyt/, 'appointments'],
+  [/finans|rozliczen/, 'finances'],
+  [/placowk/, 'organization-clinics'],
+  [/zespol|organizac/, 'organization'],
+  [/nagrod/, 'rewards'],
+  [/wsparci/, 'support'],
+  [/kosz/, 'trash'],
+  [/import/, 'import'],
   [/ustawien/, 'settings'],
 ];
 
