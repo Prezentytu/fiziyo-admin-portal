@@ -37,6 +37,21 @@ function navigationItem(item: Omit<NavigationItem, 'matchHrefs'>): NavigationIte
   return { ...item, matchHrefs: [item.href] };
 }
 
+/**
+ * „Wizyty” (SPEC-077) for any navigation surface, the classic sidebar and the chat sidebar alike; callers render it
+ * only when the clinic has appointment settings (flag `appointmentRequests` on).
+ */
+export function appointmentsItem(openRequestsCount: number): NavigationItem {
+  return navigationItem({
+    name: 'Wizyty',
+    href: '/appointments',
+    icon: CalendarDays,
+    testId: 'nav-link-appointments',
+    mobileTestId: 'nav-mobile-link-appointments',
+    badge: openRequestsCount,
+  });
+}
+
 /** Verification entry for any navigation surface; callers render it only when `scopes` is non-empty. */
 export function verificationItem(scopes: VerificationScope[], pendingCount: number): NavigationItem {
   return {
@@ -88,16 +103,7 @@ export function buildNavigationItems({
   ];
 
   if (appointmentRequestsCount !== null) {
-    items.push(
-      navigationItem({
-        name: 'Wizyty',
-        href: '/appointments',
-        icon: CalendarDays,
-        testId: 'nav-link-appointments',
-        mobileTestId: 'nav-mobile-link-appointments',
-        badge: appointmentRequestsCount,
-      })
-    );
+    items.push(appointmentsItem(appointmentRequestsCount));
   }
 
   if (verificationScopes.length > 0) {
