@@ -183,4 +183,25 @@ describe('product help routing', () => {
     expect(productHelpFor('Gdzie sprawdzę finanse i rozliczenia gabinetu z FiziYo?')?.topic).toBe('finances');
     expect(productHelpFor('Wystaw fakturę za wizytę pacjentowi')).toBeUndefined();
   });
+
+  it('routes support/bug complaints and explicit suggestion form requests to report/feature-request without burning credits', () => {
+    const supportBug = productHelpFor('napisz do supportu ze nie dziala pdf');
+    expect(supportBug?.topic).toBe('report');
+    expect(supportBug?.description).toBe('nie dziala pdf');
+
+    const suggestion = productHelpFor('otwórz formularz sugestii');
+    expect(suggestion?.topic).toBe('feature-request');
+
+    const proposal = productHelpFor('zaproponuj funkcję eksportu statystyk gabinetu');
+    expect(proposal?.topic).toBe('feature-request');
+    expect(proposal?.description).toContain('eksportu statystyk');
+  });
+
+  it('routes verification process, close-ones family profiles and deleted exercise permanence questions', () => {
+    expect(productHelpFor('Na czym polega weryfikacja organizacji w FiziYo?')?.topic).toBe('verification-process');
+    expect(productHelpFor('Jak działa funkcja Bliscy i jak dodać dziecko?')?.topic).toBe('close-ones');
+    expect(productHelpFor('Usunąłem ćwiczenie z katalogu — czy pacjent nadal widzi je w aktywnym planie?')?.topic).toBe(
+      'trash-recovery'
+    );
+  });
 });

@@ -68,6 +68,7 @@ import type { ChatThreadMessage } from './utils/conversationStore';
 import {
   nextRevealMarker,
   revealSegments,
+  rotatingThinkingLabel,
   thinkingElapsed,
   thinkingLabel,
   thinkingTopic,
@@ -378,6 +379,7 @@ const AssistantMessage = memo(function AssistantMessage({
             messageId={message.id}
             chosen={message.chosen}
             request={request}
+            isNew={animate}
           />
         </div>
       )}
@@ -561,7 +563,9 @@ function UserMessage({
   );
 }
 
-/** The busy line: shows live SSE tool steps when available, or progressive topic statuses while waiting (SPEC-076 pkt 3). */
+const IDLE_ROTATION_DELAY_MS = 1200;
+
+/** The busy line: shows live SSE tool steps when arriving, and rotates status phrases every second during long waits. */
 function ThinkingLine({
   topic,
   liveSteps,
@@ -569,15 +573,40 @@ function ThinkingLine({
   readonly topic: ThinkingTopic;
   readonly liveSteps: readonly string[];
 }) {
-  const [elapsedMs, setElapsedMs] = useState(0);
+  const [{ elapsedMs, idleSinceStepMs }, setTiming] = useState({ elapsedMs: 0, idleSinceStepMs: 0 });
+  const startedAtRef = useRef<number | null>(null);
+  const lastStepAtRef = useRef<number | null>(null);
+
   useEffect(() => {
-    const startedAt = Date.now();
-    const interval = window.setInterval(() => setElapsedMs(Date.now() - startedAt), 400);
+    const now = Date.now();
+    startedAtRef.current = now;
+    lastStepAtRef.current = now;
+    const interval = window.setInterval(() => {
+      const current = Date.now();
+      const startedAt = startedAtRef.current ?? current;
+      const lastStepAt = lastStepAtRef.current ?? startedAt;
+      setTiming({
+        elapsedMs: current - startedAt,
+        idleSinceStepMs: current - lastStepAt,
+      });
+    }, 250);
     return () => window.clearInterval(interval);
   }, []);
-  const fallbackLabel = thinkingLabel(elapsedMs, topic);
+
+  useEffect(() => {
+    if (liveSteps.length > 0) {
+      lastStepAtRef.current = Date.now();
+    }
+  }, [liveSteps.length]);
+
+  const fallbackLabel =
+    idleSinceStepMs >= IDLE_ROTATION_DELAY_MS
+      ? rotatingThinkingLabel(idleSinceStepMs - IDLE_ROTATION_DELAY_MS, topic)
+      : thinkingLabel(elapsedMs, topic);
   const completedSteps = liveSteps.length > 1 ? liveSteps.slice(0, -1) : [];
-  const activeLabel = liveSteps.at(-1) ?? fallbackLabel;
+  const latestLiveStep = liveSteps.at(-1);
+  const activeLabel =
+    latestLiveStep && idleSinceStepMs < IDLE_ROTATION_DELAY_MS ? latestLiveStep : fallbackLabel;
   const elapsed = thinkingElapsed(elapsedMs);
   return (
     <li

@@ -71,11 +71,11 @@ const guides = {
   },
   appointments: {
     title: 'Wizyty i prośby o wizytę',
-    text: 'Obsługa wizyt działa pod /appointments (włączana per gabinet flagą — bez niej widać zapowiedź „Wkrótce dostępne”):',
+    text: 'Obsługa wizyt działa pod /appointments (włączana per gabinet flagą; bez niej widać zapowiedź „Wkrótce dostępne”):',
     bullets: [
-      'Prośby — pacjent wysyła z aplikacji ustrukturyzowaną prośbę bez czatu, a gabinet odpowiada 1 kliknięciem (akceptacja, propozycja terminów do 2 rund lub „Oddzwonimy”)',
-      'Najbliższe — podgląd potwierdzonych wizyt gabinetu',
-      'Ustawienia — tryb umawiania (Prośba w aplikacji, Rezerwacja online np. Booksy / ZnanyLekarz, albo Telefon), odbiorcy próśb i przypomnienie przed wizytą',
+      'Prośby: pacjent wysyła z aplikacji ustrukturyzowaną prośbę bez czatu, a gabinet odpowiada 1 kliknięciem (akceptacja, propozycja terminów do 2 rund lub „Oddzwonimy”)',
+      'Najbliższe: podgląd potwierdzonych wizyt gabinetu',
+      'Ustawienia: tryb umawiania (Prośba w aplikacji, Rezerwacja online np. Booksy / ZnanyLekarz, albo Telefon), odbiorcy próśb i przypomnienie przed wizytą',
     ],
     footerNote: 'Ustawienia wizyt edytuje właściciel albo administrator gabinetu.',
     link: { href: '/appointments', label: 'Otwórz Wizyty' },
@@ -88,8 +88,31 @@ const guides = {
       'Efektywność zespołu (liczba pacjentów i udział per terapeuta)',
       'Dane do faktur VAT gabinetu',
     ],
-    footerNote: 'Sekcja dotyczy rozliczeń gabinetu z FiziYo — nie służy do wystawiania faktur pacjentom.',
+    footerNote: 'Sekcja dotyczy rozliczeń gabinetu z FiziYo, nie służy do wystawiania faktur pacjentom.',
     link: { href: '/finances', label: 'Otwórz Finanse' },
+  },
+  'verification-process': {
+    title: 'Weryfikacja ćwiczeń: organizacja i katalog FiziYo',
+    text: 'W portalu działają dwie oddzielne weryfikacje, które pilnują jakości ćwiczeń przed udostępnieniem:',
+    bullets: [
+      'Weryfikacja organizacyjna (/organization/verification): wyznaczeni recenzenci w Twoim gabinecie zatwierdzają ćwiczenia własne zespołu przed wspólnym użyciem w organizacji.',
+      'Weryfikacja katalogu FiziYo (/verification): zespół FiziYo ocenia ćwiczenia zgłaszane do głównego katalogu oraz zmiany nazw.',
+      'Status „W weryfikacji”: nowe ćwiczenie czeka na decyzję recenzenta; dla pacjenta w planie jest gotowe od razu, gdy zostało dodane przez Ciebie.',
+    ],
+    footerNote: 'Reguły weryfikacji organizacyjnej włączysz i skonfigurujesz w Ustawienia → Profil firmy (/settings?tab=organization).',
+    link: { href: '/organization/verification', label: 'Otwórz Weryfikację gabinetu' },
+    secondaryLink: { href: '/verification', label: 'Otwórz Weryfikację FiziYo' },
+  },
+  'close-ones': {
+    title: 'Bliscy: dziecko lub senior na koncie bliskiej osoby',
+    text: 'Funkcja Bliscy (włączana flagą gabinetu) pozwala prowadzić profil dziecka albo seniora bez własnego smartfona pod opieką bliskiej osoby:',
+    bullets: [
+      'Na liście /patients kliknij „Dodaj pacjenta” i wybierz wariant dla bliskiej osoby (dziecko lub senior).',
+      'Wpisz imię, nazwisko, opcjonalnie miesiąc i rok urodzenia (RRRR-MM) oraz e-mail właściciela konta rodzinnego.',
+      'Opiekun zobaczy plan na swoim koncie i przełączy profile w aplikacji przyciskiem „Kto teraz ćwiczy?”.',
+    ],
+    footerNote: 'Gdy funkcja Bliscy nie jest aktywna albo pacjent nie ma konta, zawsze działa okno „Dostęp” na karcie pacjenta: „Drukuj Kartę”, „Pobierz PDF” lub Kod QR.',
+    link: { href: '/patients', label: 'Otwórz Pacjentów' },
   },
   clinic: {
     title: 'Dodanie placówki',
@@ -103,7 +126,7 @@ const guides = {
   },
   visibility: {
     title: 'Widoczność pacjentów',
-    text: 'W /settings?tab=organization (Ustawienia → Profil firmy) znajdziesz przełącznik „Fizjoterapeuci widzą wszystkich pacjentów gabinetu” — ta sama zasada widoczności obowiązuje w czacie AI.',
+    text: 'W /settings?tab=organization (Ustawienia → Profil firmy) znajdziesz przełącznik „Fizjoterapeuci widzą wszystkich pacjentów gabinetu” (ta sama zasada widoczności obowiązuje w czacie AI).',
     link: { href: '/settings?tab=organization', label: 'Otwórz Profil firmy' },
   },
   collaboration: {
@@ -167,7 +190,7 @@ const guides = {
   },
   sprawniejszy: {
     title: 'Serwis sprawniejszy.pl (dla pacjenta)',
-    text: 'sprawniejszy.pl to strona FiziYo skierowana bezpośrednio do pacjenta — pokazuje, jak wygląda aplikacja mobilna, jak ją pobrać i jak połączyć konto z gabinetem, aby regularnie ćwiczyć w domu.',
+    text: 'sprawniejszy.pl to strona FiziYo skierowana bezpośrednio do pacjenta: pokazuje, jak wygląda aplikacja mobilna, jak ją pobrać i jak połączyć konto z gabinetem, aby regularnie ćwiczyć w domu.',
     link: sprawniejszyLink,
     copyUrl: { url: sprawniejszyLink.href, label: 'Kopiuj link dla pacjenta' },
   },
@@ -175,7 +198,7 @@ const guides = {
     title: 'Możliwości aplikacji mobilnej FiziYo',
     text: 'Aplikacja pacjenta (oraz podgląd z portalu) obejmuje najważniejsze funkcje wspierające regularne ćwiczenia:',
     bullets: [
-      'interaktywny player ćwiczeń — fazy ruchu z odliczaniem, wskazówki, grafiki/filmy i dźwięki',
+      'interaktywny player ćwiczeń: fazy ruchu z odliczaniem, wskazówki, grafiki/filmy i dźwięki',
       'raportowanie wykonania, poziomu bólu, trudności i komentarza dla fizjoterapeuty',
       'przypomnienia o treningu oraz motywacja (punkty zdrowia, poziomy, odznaki)',
       'historia ćwiczeń, profile bliskich (gdy aktywne w gabinecie) oraz osobny tryb fizjoterapeuty',
@@ -188,28 +211,39 @@ const guides = {
   },
   'trash-recovery': {
     title: 'Kosz i duplikowanie zestawów',
-    text: 'Usunięte zestawy i ćwiczenia przywrócisz przez 30 dni pod /kosz (przycisk poniżej). Aby zduplikować szablon zestawu, otwórz /exercise-sets, kliknij menu akcji na karcie zestawu i wybierz „Duplikuj”.',
+    text: 'Usunięte zestawy i ćwiczenia trafiają do /kosz, gdzie przywrócisz je przez 30 dni:',
+    bullets: [
+      'Przywracanie z Kosza: otwórz /kosz i odzyskaj usunięte ćwiczenie albo zestaw w ciągu 30 dni.',
+      'Aktywne plany pacjentów: usunięcie ćwiczenia z katalogu nie usuwa go z już przypisanych planów, więc pacjenci nadal je widzą i mogą ćwiczyć.',
+      'Duplikowanie szablonu: otwórz /exercise-sets, kliknij menu akcji na karcie zestawu i wybierz „Duplikuj”.',
+    ],
     link: { href: '/kosz', label: 'Otwórz Kosz' },
     secondaryLink: { href: '/exercise-sets', label: 'Otwórz Zestawy' },
   },
   'composer-tools': {
     title: 'Narzędzia paska czatu i filmy YouTube',
-    text: 'Spinacz („Dodaj dokument z zaleceniami”) wczytuje plik lub zdjęcie zaleceń i wyciąga ćwiczenia do szkicu. Mikrofon („Dyktuj”) zamienia mowę po polsku na tekst polecenia. Link z YouTube wkleisz na karcie tworzenia lub edycji ćwiczenia w polu „Film (opcjonalnie)” — z szybkim skrótem „Szukaj na YouTube” oraz opcją ustawienia momentu startu („Start”, przycisk „Ustaw start tutaj” lub format #t=90s / 1:30).',
+    text: 'Spinacz („Dodaj dokument z zaleceniami”) wczytuje plik lub zdjęcie zaleceń i wyciąga ćwiczenia do szkicu. Mikrofon („Dyktuj”) zamienia mowę po polsku na tekst polecenia. Link z YouTube wkleisz na karcie tworzenia lub edycji ćwiczenia w polu „Film (opcjonalnie)”, z szybkim skrótem „Szukaj na YouTube” oraz opcją ustawienia momentu startu („Start”, przycisk „Ustaw start tutaj” lub format #t=90s / 1:30).',
     link: { href: '/exercises', label: 'Otwórz Ćwiczenia' },
   },
   'ai-credits': {
     title: 'Zasady kredytów AI',
-    text: 'Standardowa wiadomość z AI kosztuje 1 kredyt. Pomoc produktowa, skróty, edycja ręczna parametrów, podgląd telefonu i harmonogram kosztują 0 kredytów. Wygenerowanie opisu nowego ćwiczenia kosztuje 4 kredyty, a grafiki AI — 5 kredytów. Po wyczerpaniu puli czat przechodzi na bezpłatny tryb reguł, a limit można zwiększyć w panelu kredytów.',
-    link: { href: '/settings', label: 'Otwórz Ustawienia' },
+    text: 'Kredyty AI sprawdzisz i powiększysz w panelu „Kredyty AI” w stopce lewego menu (nie w Ustawieniach):',
+    bullets: [
+      '1 kredyt AI: standardowa wiadomość z AI w czacie',
+      '0 kredytów AI: pomoc produktowa, skróty, ręczna edycja parametrów, podgląd telefonu i zapis harmonogramu',
+      '4 kredyty AI: wygenerowanie opisu nowego ćwiczenia',
+      '5 kredytów AI: wygenerowanie grafiki AI do ćwiczenia',
+    ],
+    footerNote: 'Po wyczerpaniu puli czat automatycznie przechodzi w bezpłatny tryb reguł, a prośbę o zwiększenie limitu wyślesz z panelu „Kredyty AI” w stopce menu.',
   },
   'patient-access-qr': {
     title: 'Przekazanie planu pacjentowi (QR, link lub PDF)',
-    text: 'Na karcie pacjenta otwórz okno „Dostęp”: 1) na telefon — pokaż Kod QR albo wyślij link do aplikacji (po założeniu konta pacjent automatycznie połączy się z gabinetem i zobaczy plan); 2) bez smartfona — wybierz „Drukuj Kartę” lub „Pobierz PDF”.',
+    text: 'Na karcie pacjenta otwórz okno „Dostęp”: 1) na telefon pokaż Kod QR albo wyślij link do aplikacji (po założeniu konta pacjent automatycznie połączy się z gabinetem i zobaczy plan); 2) bez smartfona wybierz „Drukuj Kartę” lub „Pobierz PDF”.',
     link: { href: '/patients', label: 'Otwórz Pacjentów' },
   },
   'phone-preview': {
     title: 'Podgląd jak u pacjenta (symulator telefonu)',
-    text: 'Każde ćwiczenie na karcie zestawu, w wynikach wyszukiwania i na karcie pacjenta ma przycisk z ikoną telefonu „Jak u pacjenta” (oraz „Podgląd na telefonie” dla całego zestawu). Otwiera żywy symulator ekranu aplikacji pacjenta z fazami ruchu, odliczaniem, wskazówkami i grafiką — za 0 kredytów AI.',
+    text: 'Każde ćwiczenie na karcie zestawu, w wynikach wyszukiwania i na karcie pacjenta ma przycisk z ikoną telefonu „Jak u pacjenta” (oraz „Podgląd na telefonie” dla całego zestawu). Otwiera żywy symulator ekranu aplikacji pacjenta z fazami ruchu, odliczaniem, wskazówkami i grafiką (za 0 kredytów AI).',
   },
 } satisfies Record<
   Exclude<ProductHelpTopic, 'report' | 'feature-request' | 'portal-news' | 'referral' | 'capabilities-overview'>,
@@ -353,8 +387,8 @@ function PortalNews({ testId }: HelpProps) {
   );
 }
 
-function ReportCard({ spec, chosen, testId, messageId }: HelpProps) {
-  const [open, setOpen] = useState(false);
+function ReportCard({ spec, chosen, testId, messageId, isNew }: HelpProps) {
+  const [open, setOpen] = useState(() => Boolean(isNew && !chosen && isFeedbackEnabled()));
   const { markChosen } = useChatActions();
   const isSuggestion = spec.topic === 'feature-request';
   return (
@@ -372,8 +406,13 @@ function ReportCard({ spec, chosen, testId, messageId }: HelpProps) {
               ? 'Opisz krótko, jakiej funkcji potrzebujesz w swoim gabinecie. Pomiń dane pacjenta.'
               : 'Sprawdź opis i dopisz, na jakim urządzeniu występuje problem. Pomiń dane pacjenta.'}
           </p>
+          {spec.description && (
+            <p className="rounded-lg border border-separator bg-surface-secondary/50 px-3 py-2 text-[13px] text-foreground">
+              {spec.description}
+            </p>
+          )}
           <Button data-testid={`${testId}-report-btn`} onClick={() => setOpen(true)}>
-            {isSuggestion ? 'Zgłoś potrzebę funkcji' : 'Otwórz zgłoszenie'}
+            {isSuggestion ? 'Otwórz formularz sugestii' : 'Otwórz zgłoszenie'}
           </Button>
           {open && (
             <FeedbackDialog

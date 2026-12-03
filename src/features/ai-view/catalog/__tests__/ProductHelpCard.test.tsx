@@ -141,4 +141,38 @@ describe('product help cards', () => {
     expect(screen.getByRole('link', { name: 'Otwórz Finanse' })).toHaveAttribute('href', '/finances');
     expect(screen.getByText(/Dane do faktur VAT gabinetu/)).toBeInTheDocument();
   });
+
+  it('auto-opens prefilled FeedbackDialog for live suggestion/report cards and exposes clean guides without em dashes', () => {
+    render(
+      <ProductHelpCard
+        {...props}
+        isNew
+        spec={{
+          component: 'ProductHelp',
+          topic: 'feature-request',
+          description: 'Automatyczne podpowiedzi ćwiczeń po wizycie',
+        }}
+      />
+    );
+    expect(screen.getByRole('textbox')).toHaveValue('Automatyczne podpowiedzi ćwiczeń po wizycie');
+
+    const { container: guideContainer } = render(
+      <>
+        <ProductHelpCard {...props} spec={{ component: 'ProductHelp', topic: 'verification-process' }} />
+        <ProductHelpCard {...props} spec={{ component: 'ProductHelp', topic: 'close-ones' }} />
+        <ProductHelpCard {...props} spec={{ component: 'ProductHelp', topic: 'ai-credits' }} />
+        <ProductHelpCard {...props} spec={{ component: 'ProductHelp', topic: 'trash-recovery' }} />
+      </>
+    );
+    expect(screen.getByRole('link', { name: 'Otwórz Weryfikację gabinetu' })).toHaveAttribute(
+      'href',
+      '/organization/verification'
+    );
+    expect(screen.getByRole('link', { name: 'Otwórz Weryfikację FiziYo' })).toHaveAttribute('href', '/verification');
+    expect(screen.getByText(/Kto teraz ćwiczy\?/)).toBeInTheDocument();
+    expect(screen.getByText(/panelu „Kredyty AI” w stopce lewego menu/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Otwórz Ustawienia' })).toBeNull();
+    expect(screen.getByText(/nie usuwa go z już przypisanych planów/i)).toBeInTheDocument();
+    expect(guideContainer.textContent).not.toContain('\u2014');
+  });
 });
