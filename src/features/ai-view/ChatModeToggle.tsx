@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
-import { LayoutGrid, MessageSquare } from 'lucide-react';
+import { LayoutGrid, Sparkles } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -13,6 +13,8 @@ export function ChatModeToggle() {
   const pathname = usePathname();
   const router = useRouter();
   const label = preference.enabled ? 'Widok klasyczny' : 'Widok czatu';
+  // W widoku klasycznym ikona mówi wprost, że po drugiej stronie jest asystent AI (dymek mylił się ze Wsparciem).
+  const tooltip = preference.enabled ? label : 'Asystent AI (widok czatu)';
 
   const handleToggle = () => {
     update({ enabled: !preference.enabled });
@@ -33,11 +35,11 @@ export function ChatModeToggle() {
           {preference.enabled ? (
             <LayoutGrid className="h-5 w-5 text-label-secondary" aria-hidden="true" />
           ) : (
-            <MessageSquare className="h-5 w-5 text-label-secondary" aria-hidden="true" />
+            <Sparkles className="h-5 w-5 text-label-secondary" aria-hidden="true" />
           )}
         </Button>
       </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
+      <TooltipContent>{tooltip}</TooltipContent>
     </Tooltip>
   );
 }
