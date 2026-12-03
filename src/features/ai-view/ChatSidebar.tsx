@@ -19,7 +19,6 @@ import {
   SquarePen,
   Trash2,
   Users,
-  type LucideIcon,
 } from 'lucide-react';
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -38,7 +37,7 @@ import { AiCreditsNotice } from '@/features/ai-credits/AiCreditsNotice';
 import { NavCountBadge } from '@/components/layout/NavCountBadge';
 import { OrganizationSwitchMenuItems } from '@/components/layout/OrganizationSwitchMenuItems';
 import { useOpenCreateOrganization } from '@/components/organization/CreateOrganizationDialogProvider';
-import { verificationItem } from '@/components/layout/navigationConfig';
+import { appointmentsItem, verificationItem } from '@/components/layout/navigationConfig';
 import { useCurrentUserDisplay } from '@/components/layout/useCurrentUserDisplay';
 import { useOrganization } from '@/contexts/OrganizationContext';
 import { useOrganizationVerificationRealtime } from '@/hooks/useOrganizationVerificationRealtime';
@@ -46,9 +45,11 @@ import { useVerificationQueuesRealtime } from '@/hooks/useVerificationQueuesReal
 import { useAppSignOut } from '@/lib/auth/useAppSignOut';
 import { useVerificationPendingCounts, useVerificationScopes } from '@/features/verification/useVerificationScopes';
 import { cn } from '@/lib/utils';
+import { useAppointmentAccess, useAppointmentRequestsOpenCount } from '@/features/appointments/useAppointments';
 import { useChatSession } from './ChatSessionContext';
 import { useChatShortcuts } from './useChatShortcuts';
 import { useChatMode } from './useChatMode';
+import { chatNavRows, type ChatNavRow } from './utils/chatNavRows';
 import { groupConversationsByDay, type StoredConversation } from './utils/conversationStore';
 import { WhatsNewDot } from '@/features/whats-new/WhatsNewDot';
 
@@ -61,14 +62,7 @@ interface ChatSidebarProps {
   readonly tourAccountMenu?: { canManageOrganization: boolean };
 }
 
-interface NavRow {
-  label: string;
-  href: string;
-  matchHrefs?: readonly string[];
-  icon: LucideIcon;
-  testId: string;
-  badge?: number;
-}
+type NavRow = ChatNavRow;
 
 const NAV_ROWS: readonly NavRow[] = [
   { label: 'Pacjenci', href: '/patients', icon: Users, testId: 'nav-chat-patients-link' },
@@ -117,21 +111,17 @@ function SidebarBody({
   const groups = useMemo(() => groupConversationsByDay(conversations), [conversations]);
   const verificationScopes = useVerificationScopes();
   const { total: pendingCount } = useVerificationPendingCounts();
-  const navRows = useMemo<readonly NavRow[]>(() => {
-    if (verificationScopes.length === 0) return NAV_ROWS;
-    const verification = verificationItem(verificationScopes, pendingCount);
-    return [
-      ...NAV_ROWS,
-      {
-        label: verification.name,
-        href: verification.href,
-        matchHrefs: verification.matchHrefs,
-        icon: verification.icon,
-        testId: 'nav-chat-verification-link',
-        badge: verification.badge,
-      },
-    ];
-  }, [verificationScopes, pendingCount]);
+  // SPEC-077: „Wizyty” jak w menu klasycznym; bez ustawień wizyt (flaga wyłączona) pozycji nie ma.
+  const appointmentsEnabled = Boolean(useAppointmentAccess().settings);
+  const appointmentsCount = useAppointmentRequestsOpenCount(appointmentsEnabled);
+  const navRows = useMemo(
+    () =>
+      chatNavRows(NAV_ROWS, {
+        appointments: appointmentsEnabled ? appointmentsItem(appointmentsCount) : null,
+        verification: verificationScopes.length > 0 ? verificationItem(verificationScopes, pendingCount) : null,
+      }),
+    [appointmentsEnabled, appointmentsCount, verificationScopes, pendingCount]
+  );
   const shortcuts = useChatShortcuts();
   const creditsPercent =
     credits && credits.limit > 0 ? Math.min(100, Math.round((credits.remaining / credits.limit) * 100)) : 0;
@@ -339,7 +329,10 @@ function SidebarBody({
       <DropdownMenu>
         <div data-chat-tour-target="organization">
           {tourAccountMenu && (
-            <div aria-hidden="true" className="mb-1 rounded-control border border-hairline bg-popover p-1 shadow-floating">
+            <div
+              aria-hidden="true"
+              className="mb-1 rounded-control border border-hairline bg-popover p-1 shadow-floating"
+            >
               <div className={cn(ROW_CLASS, !tourAccountMenu.canManageOrganization && 'bg-tint-muted')}>
                 <Settings aria-hidden="true" />
                 {SETTINGS_LABEL}
