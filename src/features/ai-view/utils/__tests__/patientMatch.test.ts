@@ -294,5 +294,17 @@ describe('patientChoiceLabels for look-alike patients', () => {
     expect(patientConfirmLabel(patients[0], patients)).toBe('Jan Kowalski (bez konta)');
     expect(patientConfirmLabel(patients[2], patients)).toBe('Tomasz Nowak (Ból kolana · bez konta)');
     expect(patientConfirmLabel(patients[3], patients)).toBe('Ewa Lis');
+    expect(
+      patientConfirmLabel(
+        { id: 'e', name: 'Krystyna Nowakowska', contextLabel: 'Endoproteza biodra', email: 'krystyna@example.com' },
+        patients
+      )
+    ).toBe('Krystyna Nowakowska (Endoproteza biodra)');
+    expect(
+      patientConfirmLabel(
+        { id: 'f', name: 'Adam Wolski', email: 'adam@example.com', isShadowUser: true },
+        patients
+      )
+    ).toBe('Adam Wolski (bez konta)');
   });
 });

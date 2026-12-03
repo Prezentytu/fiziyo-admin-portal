@@ -253,4 +253,22 @@ describe('ready answers', () => {
     expect(topicsWithKnownFacts).not.toContain('Dostępny sprzęt');
     expect(topicsWithKnownFacts).not.toContain('Poziom zaawansowania');
   });
+
+  it('does not ask „Która ręka?” on neck exercises containing „z dłońmi na karku” while still asking for wrist/hand pain', () => {
+    const neckQuestions = labels(
+      draftClarifyQuestions({
+        request: 'zestaw na szyję i kark',
+        note: 'Rozciąganie odcinka szyjnego (Wyprost szyi z dłońmi na karku)',
+      })
+    );
+    expect(neckQuestions).not.toContain('Która ręka?');
+
+    const handQuestions = labels(
+      draftClarifyQuestions({
+        request: 'ćwiczenia na ból dłoni',
+        note: 'Ból dłoni',
+      })
+    );
+    expect(handQuestions).toContain('Która ręka?');
+  });
 });

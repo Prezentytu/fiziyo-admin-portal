@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Check, MessageCircleQuestion, Plus } from 'lucide-react';
 
+import { Button } from '@/components/ui/button';
 import { ChoiceChip } from '@/components/ui/choice-chip';
 import { Input } from '@/components/ui/input';
 import { useComposerDraft, useComposerDraftMerge } from '../ComposerDraftContext';
@@ -25,10 +26,14 @@ export function ClarifyChips({
   hint,
   questions,
   testId,
+  onSubmit,
+  submitLabel = 'Dobierz ponownie z wybranymi',
 }: {
   readonly hint: string;
   readonly questions: readonly ClarifyQuestion[];
   readonly testId: string;
+  readonly onSubmit?: (composed: string) => void;
+  readonly submitLabel?: string;
 }) {
   const draftInComposer = useComposerDraft();
   const mergeDraftInComposer = useComposerDraftMerge();
@@ -100,6 +105,18 @@ export function ClarifyChips({
     syncComposer(chosen, customByTopic, value);
   };
 
+  const composedSelection = composeClarifyAnswers(questions, chosen, customByTopic, extraNote);
+
+  const handleRegenerate = () => {
+    if (!onSubmit || !composedSelection.trim()) return;
+    if (mergeDraftInComposer) {
+      mergeDraftInComposer((current) => mergeClarifyIntoDraft(current, '', managedTopics));
+    } else {
+      draftInComposer('');
+    }
+    onSubmit(composedSelection);
+  };
+
   return (
     <section
       aria-labelledby={`${testId}-title`}
@@ -162,7 +179,7 @@ export function ClarifyChips({
                 value={customValue}
                 onChange={(event) => changeCustom(question.topic, event.target.value)}
                 placeholder={question.customPlaceholder ?? 'Dopisz własną odpowiedź…'}
-                aria-label={`${question.label} — własna odpowiedź`}
+                aria-label={`${question.label}: własna odpowiedź`}
                 className="h-8 max-w-md text-[13px]"
                 data-testid={`${testId}-${index}-custom-input`}
               />
@@ -194,6 +211,19 @@ export function ClarifyChips({
           />
         )}
       </div>
+      {onSubmit && composedSelection.trim().length > 0 && (
+        <div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={handleRegenerate}
+            data-testid={`${testId}-regenerate-btn`}
+          >
+            {submitLabel}
+          </Button>
+        </div>
+      )}
     </section>
   );
 }

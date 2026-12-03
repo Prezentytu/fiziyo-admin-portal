@@ -110,16 +110,16 @@ describe('patient confirmation', () => {
     expect(spec).toEqual({
       component: 'Clarify',
       question: 'Czy chodzi o Tomasz Nowak (Ból kolana)?',
-      options: ['Tak, Tomasz', 'Inny pacjent'],
-      choices: [{ label: 'Tak, Tomasz', patientId: 'p-tomasz' }, { label: 'Inny pacjent' }],
+      options: ['Tak, to Tomasz', 'Inny pacjent'],
+      choices: [{ label: 'Tak, to Tomasz', patientId: 'p-tomasz' }, { label: 'Inny pacjent' }],
     });
-    expect(clarifyChoicePatientId(spec, 'Tak, Tomasz', 0)).toBe('p-tomasz');
+    expect(clarifyChoicePatientId(spec, 'Tak, to Tomasz', 0)).toBe('p-tomasz');
     expect(clarifyChoicePatientId(spec, 'Inny pacjent', 1)).toBeUndefined();
     expect(labelPatientChoices(spec, patients)).toBe(spec);
   });
 
   it('is recognized among other questions', () => {
-    expect(patientConfirmation(spec)).toEqual({ patientId: 'p-tomasz', yesOption: 'Tak, Tomasz' });
+    expect(patientConfirmation(spec)).toEqual({ patientId: 'p-tomasz', yesOption: 'Tak, to Tomasz' });
     const which = clarify({ options: ['Ewa Lis'], choices: [{ label: 'Ewa Lis', patientId: 'p-ewa' }] });
     expect(patientConfirmation(which)).toBeNull();
     expect(patientConfirmation({ component: 'PatientPeek' })).toBeNull();
@@ -128,6 +128,7 @@ describe('patient confirmation', () => {
 
   it.each([
     ['tak', 'yes'],
+    ['Tak, to Tomasz', 'yes'],
     ['Tak, Tomasz', 'yes'],
     ['Tomasz', 'yes'],
     ['tak, Tomasz Nowak', 'yes'],

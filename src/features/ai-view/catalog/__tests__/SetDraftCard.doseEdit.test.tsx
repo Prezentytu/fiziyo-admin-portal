@@ -159,6 +159,7 @@ describe('SPEC-079: SetDraftCard edycja dawek w przypisanym planie pacjenta', ()
 
     const scheduleSpec = appendExchange.mock.calls[0][1].spec;
     expect(scheduleSpec.component).toBe('Schedule');
+    expect(screen.getByTestId('draft-preliminary-schedule').textContent).toContain('Wstępny harmonogram:');
     expect(scheduleSpec.draft.replacesAssignmentId).toBe('pa-4');
     expect(scheduleSpec.draft.sourceSetId).toBe('set-4-hamstring');
     expect(scheduleSpec.draft.items.find((item: { exerciseId: string }) => item.exerciseId === 'ex-nordic')).toMatchObject({

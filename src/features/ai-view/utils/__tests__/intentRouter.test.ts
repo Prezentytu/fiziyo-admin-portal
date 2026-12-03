@@ -195,8 +195,8 @@ describe('routeIntent', () => {
     expect(routeIntent('zestaw dla Jana na kolano', CONTEXT)).toEqual({
       component: 'Clarify',
       question: 'Czy chodzi o Jan Kowalski?',
-      options: ['Tak, Jan', 'Inny pacjent'],
-      choices: [{ label: 'Tak, Jan', patientId: 'p-jan' }, { label: 'Inny pacjent' }],
+      options: ['Tak, to Jan', 'Inny pacjent'],
+      choices: [{ label: 'Tak, to Jan', patientId: 'p-jan' }, { label: 'Inny pacjent' }],
     });
     expect(routeForPatient('zestaw dla Jana na kolano', CONTEXT, 'p-jan')).toMatchObject({
       component: 'SetDraft',

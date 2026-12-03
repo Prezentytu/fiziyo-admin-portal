@@ -73,7 +73,7 @@ function Results({
   exercises: readonly ChatCatalogExercise[];
   loading: boolean;
 }) {
-  const { patients, appendExchange, markChosen } = useChatActions();
+  const { patients, appendExchange, markChosen, sendMessage } = useChatActions();
   const patient = spec.patientId ? patients.find((candidate) => candidate.id === spec.patientId) : undefined;
   const [selectedIds, setSelectedIds] = useState<string[] | null>(null);
   const [previewExercise, setPreviewExercise] = useState<ChatCatalogExercise | null>(null);
@@ -257,6 +257,7 @@ function Results({
           hint="Zaznacz odpowiedzi, trafią gotowe do wiadomości, a dobiorę trafniej. Z wybranych ćwiczeń ułożysz zestaw przyciskiem poniżej."
           questions={exerciseClarifyQuestions(spec.query, request, spec.knownFacts)}
           testId={`${testId}-clarify`}
+          onSubmit={(composed) => sendMessage?.(composed)}
         />
       )}
     </ChatCard>
