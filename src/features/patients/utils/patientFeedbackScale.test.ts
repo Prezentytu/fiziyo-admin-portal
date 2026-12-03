@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { calculateTherapyStatus, describeTrainingDay, generateHeatmapData, getDayFeeling } from '@/lib/therapyStatus';
 
@@ -221,18 +221,24 @@ describe('difficulty from the NRS app (B03: difficultyRating, old field 0)', () 
   });
 
   it('counts hard trainings for the therapy status from the new field', () => {
-    const now = Date.now();
-    const assignment = [{ id: 'assignment-1', status: 'active', startDate: new Date(now - 6 * 864e5).toISOString() }];
-    const progress = [1, 2, 3, 4, 5].map((daysAgo) => ({
-      id: `d${daysAgo}`,
-      status: 'completed',
-      completedAt: new Date(now - daysAgo * 864e5 + 3600e3).toISOString(),
-      difficultyRating: 5,
-      difficultyLevel: 0,
-    }));
-    const oldScale = progress.map((p) => ({ ...p, difficultyRating: null, difficultyLevel: 1 }));
+    // Stały zegar w środku dnia: trening codziennie od startu, także dziś, więc nie ma zaległości o żadnej godzinie.
+    vi.useFakeTimers({ now: new Date(2026, 11, 2, 12, 0, 0) });
+    try {
+      const now = Date.now();
+      const assignment = [{ id: 'assignment-1', status: 'active', startDate: new Date(now - 5 * 864e5).toISOString() }];
+      const progress = [0, 1, 2, 3, 4, 5].map((daysAgo) => ({
+        id: `d${daysAgo}`,
+        status: 'completed',
+        completedAt: new Date(now - daysAgo * 864e5).toISOString(),
+        difficultyRating: 5,
+        difficultyLevel: 0,
+      }));
+      const oldScale = progress.map((p) => ({ ...p, difficultyRating: null, difficultyLevel: 1 }));
 
-    expect(calculateTherapyStatus(oldScale, assignment).reason).toBe('high_difficulty');
-    expect(calculateTherapyStatus(progress, assignment).reason).toBe('high_difficulty');
+      expect(calculateTherapyStatus(oldScale, assignment).reason).toBe('high_difficulty');
+      expect(calculateTherapyStatus(progress, assignment).reason).toBe('high_difficulty');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
