@@ -18,11 +18,11 @@ import {
   patientSignalName,
   selectPatientSignals,
 } from '@/features/patients/utils/patientSignals';
-import { useAppointmentAccess, useAppointmentRequestsOpenCount } from '@/features/appointments/useAppointments';
+import { useAppointmentAccess, useAppointmentRequestsOpenCountState } from '@/features/appointments/useAppointments';
 import { APPOINTMENTS_PATH } from '@/features/appointments/utils/appointments';
 import { useSupportUnreadCountState } from '@/features/support/useSupport';
 import { SUPPORT_PATH, supportTabUnread } from '@/features/support/utils/support';
-import { useMarkReleaseNoteSeen, useUnseenReleaseNote } from '@/features/whats-new/useReleaseNotes';
+import { useMarkReleaseNoteSeen, useUnseenReleaseNoteState } from '@/features/whats-new/useReleaseNotes';
 import {
   notificationsBellCount,
   notificationsBellLabel,
@@ -32,6 +32,7 @@ import { MARK_PATIENT_SIGNALS_REVIEWED_MUTATION } from '@/graphql/mutations/ther
 import { GET_DUPLICATE_SUBMISSION_NOTICES_QUERY } from '@/graphql/queries/exercises.queries';
 import { GET_ORGANIZATION_PATIENTS_QUERY } from '@/graphql/queries/therapists.queries';
 import { GET_USER_BY_CLERK_ID_QUERY } from '@/graphql/queries/users.queries';
+import { SEEN_DUPLICATE_SUBMISSIONS_KEY_PREFIX } from '@/lib/auth/userBrowserState';
 import type { DuplicateSubmissionNoticesResponse } from '@/graphql/types/exercise.types';
 import type { OrganizationPatientsResponse, UserByClerkIdResponse } from '@/types/apollo';
 
@@ -55,7 +56,7 @@ export function NotificationsBell() {
   return (
     <ScopedNotificationsBell
       key={scope}
-      storageKey={`fiziyo:seen-duplicate-submissions:${scope}`}
+      storageKey={`${SEEN_DUPLICATE_SUBMISSIONS_KEY_PREFIX}${scope}`}
       historyStorageKey={notificationsHistoryStorageKey(scope)}
       clerkId={user?.id}
       organizationId={organizationId}
@@ -144,13 +145,14 @@ function ScopedNotificationsBell({
     return [{ id: submission.id, original, reason }];
   });
   const signals = useMemo(() => selectPatientSignals(patients ?? [], therapistId), [patients, therapistId]);
-  const releaseNote = useUnseenReleaseNote();
+  const { note: releaseNote, loaded: releaseLoaded } = useUnseenReleaseNoteState();
   const markReleaseSeen = useMarkReleaseNoteSeen();
   const sentRelease = releaseNote?.notified ? releaseNote : null;
-  const supportState = useSupportUnreadCountState();
-  const supportCount = supportState.count;
+  const supportCount = useSupportUnreadCountState().count;
   const teamMessages = supportTabUnread(supportCount, 'CONVERSATIONS');
-  const appointmentRequests = useAppointmentRequestsOpenCount(Boolean(useAppointmentAccess().settings));
+  const appointmentAccess = useAppointmentAccess();
+  const appointmentRequestsState = useAppointmentRequestsOpenCountState(Boolean(appointmentAccess.settings));
+  const appointmentRequests = appointmentRequestsState.count;
   // Wiadomość od zespołu ma licznik na ikonie Wsparcia obok; w dzwonku zostaje wiersz bez drugiej czerwonej kropki.
   const count = notificationsBellCount(signals.length, releaseNote) + duplicates.length + appointmentRequests;
 
@@ -178,13 +180,26 @@ function ScopedNotificationsBell({
       href: `/patients/${item.patientId}`,
     })),
   ];
-  // Zapis dopiero po wczytaniu list, żeby chwila ładowania nie oznaczyła wszystkiego jako przeczytane.
-  const historyReady = patients !== undefined && (supportCount !== null || supportState.failed);
+  // Źródło, które jeszcze się ładuje albo padło, nie zmienia swoich wpisów: F5 nie oznacza ich jako przeczytane
+  // i nie przesuwa im czasu pojawienia się.
+  const loadedSources = [
+    releaseLoaded && 'release',
+    supportCount !== null && 'support',
+    !appointmentAccess.loading && appointmentRequestsState.loaded && 'appointments',
+    (submissions !== undefined || (userData !== undefined && !therapistId)) && 'duplicate',
+    patients !== undefined && 'patient',
+  ].filter((source): source is string => typeof source === 'string');
+  const loadedKey = loadedSources.join(',');
   const activeKey = JSON.stringify(activeEntries);
   useEffect(() => {
-    if (!historyReady) return;
+    if (!loadedKey) return;
     setHistory((current) => {
-      const next = mergeNotificationsHistory(current, JSON.parse(activeKey) as NotificationEntry[], Date.now());
+      const next = mergeNotificationsHistory(
+        current,
+        JSON.parse(activeKey) as NotificationEntry[],
+        Date.now(),
+        new Set(loadedKey.split(','))
+      );
       if (sameNotificationsHistory(current, next)) return current;
       try {
         window.localStorage.setItem(historyStorageKey, JSON.stringify(next));
@@ -193,7 +208,7 @@ function ScopedNotificationsBell({
       }
       return next;
     });
-  }, [activeKey, historyReady, historyStorageKey]);
+  }, [activeKey, loadedKey, historyStorageKey]);
   const patientNames = new Map(patients?.map((item) => [item.patient.id, patientSignalName(item)]));
   const readEntries = readNotifications(history).flatMap((entry) => {
     if (!entry.key.startsWith('patient:')) return [entry];

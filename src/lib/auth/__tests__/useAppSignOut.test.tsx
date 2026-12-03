@@ -22,10 +22,18 @@ describe('useAppSignOut', () => {
     localStorage.setItem('fizyo_exercise_builder', '[{"id":"ex-legacy"}]');
     localStorage.setItem('fizyo_exercise_builder:org-a', '[{"id":"ex-private"}]');
     localStorage.setItem('fiziyo-theme', 'dark');
+    const bellScope = JSON.stringify(['user_a', 'org-a']);
+    localStorage.setItem(
+      `fiziyo:notifications-history:${bellScope}`,
+      '[{"key":"patient:p-1","text":"Ból 8/10","href":"/patients/p-1","at":1,"active":false}]'
+    );
+    localStorage.setItem(`fiziyo:seen-duplicate-submissions:${bellScope}`, '["sub-1"]');
 
     const { result } = renderHook(() => useAppSignOut());
     await act(() => result.current('/sign-in'));
 
+    expect(localStorage.getItem(`fiziyo:notifications-history:${bellScope}`)).toBeNull();
+    expect(localStorage.getItem(`fiziyo:seen-duplicate-submissions:${bellScope}`)).toBeNull();
     expect(getBackendToken()).toBeNull();
     expect(localStorage.getItem('fizyo_last_organization_id')).toBeNull();
     expect(localStorage.getItem('fizyo_exercise_builder')).toBeNull();
