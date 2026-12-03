@@ -84,6 +84,14 @@ export interface AppointmentSettings {
   canEdit: boolean;
 }
 
+/** Telefon do umawiania wizyt; osobne zapytanie, żeby starszy backend bez tych pól nie ukrył całej strony. */
+export interface AppointmentSettingsPhone {
+  /** Numer wpisany w ustawieniach (telefon gabinetu). */
+  contactPhone: string | null;
+  /** Numer, który pacjent naprawdę zobaczy: wpisany albo kontakt placówki. */
+  patientPhone: string | null;
+}
+
 export interface AppointmentSlotInput {
   startsAt: string;
   durationMin: number;
@@ -97,4 +105,6 @@ export interface UpdateAppointmentSettingsInput {
   bookingLabel: string | null;
   reminderHours: number;
   recipients: AppointmentRecipient[];
+  /** Pomiń, gdy backend nie zna pola; null = bez zmian, pusty tekst = usuń numer. */
+  contactPhone?: string | null;
 }

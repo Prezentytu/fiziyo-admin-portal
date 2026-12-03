@@ -1,15 +1,22 @@
 'use client';
 
 import { useState } from 'react';
-import { useMutation } from '@apollo/client/react';
+import { useMutation, useQuery } from '@apollo/client/react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { UPDATE_APPOINTMENT_SETTINGS_MUTATION } from '@/graphql/mutations/appointments.mutations';
+import { GET_APPOINTMENT_SETTINGS_PHONE_QUERY } from '@/graphql/queries/appointments.queries';
 import type { AppointmentMode, AppointmentRecipient, AppointmentSettings } from '@/graphql/types';
-import { RECIPIENT_LABELS, REMINDER_HOURS_OPTIONS, isValidBookingUrl } from './utils/appointments';
+import {
+  RECIPIENT_LABELS,
+  REMINDER_HOURS_OPTIONS,
+  contactPhoneHint,
+  isValidBookingUrl,
+  isValidContactPhone,
+} from './utils/appointments';
 
 const MODES: { value: AppointmentMode; title: string; description: string }[] = [
   {
@@ -22,7 +29,7 @@ const MODES: { value: AppointmentMode; title: string; description: string }[] = 
     title: 'Rezerwacja online',
     description: 'Pacjent otwiera Twój system rezerwacji, np. ZnanyLekarz albo Booksy.',
   },
-  { value: 'PHONE', title: 'Telefon', description: 'Pacjent widzi numer gabinetu. Tak jak dotąd.' },
+  { value: 'PHONE', title: 'Telefon', description: 'Pacjent dzwoni pod numer do umawiania wizyt.' },
 ];
 
 const RECIPIENTS: AppointmentRecipient[] = ['LEAD_THERAPIST', 'STAFF', 'OWNERS_AND_ADMINS'];
@@ -37,15 +44,37 @@ export function AppointmentSettingsPanel({ settings }: { settings: AppointmentSe
   const [bookingLabel, setBookingLabel] = useState(settings.bookingLabel ?? '');
   const [reminderHours, setReminderHours] = useState(settings.reminderHours);
   const [recipients, setRecipients] = useState<AppointmentRecipient[]>(settings.recipients);
+  // Numer w osobnym zapytaniu: starszy backend bez tych pól zwróci błąd, a wtedy chowamy tylko pole numeru.
+  const phoneQuery = useQuery(GET_APPOINTMENT_SETTINGS_PHONE_QUERY, {
+    fetchPolicy: 'cache-and-network',
+    errorPolicy: 'all',
+  });
+  const phoneSettings = phoneQuery.error ? null : (phoneQuery.data?.appointmentSettings ?? null);
+  const [contactPhone, setContactPhone] = useState<string | null>(null);
+  const typedPhone = contactPhone ?? phoneSettings?.contactPhone ?? '';
   const [save, { loading }] = useMutation(UPDATE_APPOINTMENT_SETTINGS_MUTATION, {
-    refetchQueries: ['GetAppointmentSettings', 'GetAppointmentRequestsOpenCount', 'GetAppointmentRequests'],
+    refetchQueries: [
+      'GetAppointmentSettings',
+      'GetAppointmentSettingsPhone',
+      'GetAppointmentRequestsOpenCount',
+      'GetAppointmentRequests',
+    ],
     onError: (error) => toast.error(error.message),
     onCompleted: () => toast.success('Ustawienia wizyt zapisane'),
   });
   const disabled = !settings.canEdit;
   const urlError = bookingUrl.trim() && !isValidBookingUrl(bookingUrl) ? 'Link musi zaczynać się od https://' : null;
   const missingUrl = mode === 'LINK' && !bookingUrl.trim();
-  const invalid = Boolean(urlError) || missingUrl || recipients.length === 0;
+  const phoneError = Boolean(phoneSettings && typedPhone.trim() && !isValidContactPhone(typedPhone));
+  const invalid = Boolean(urlError) || missingUrl || recipients.length === 0 || phoneError;
+  const phoneHint = phoneSettings
+    ? contactPhoneHint({
+        mode,
+        typedPhone,
+        savedPhone: phoneSettings.contactPhone,
+        patientPhone: phoneSettings.patientPhone,
+      })
+    : null;
 
   const toggle = (recipient: AppointmentRecipient, checked: boolean) =>
     setRecipients((current) =>
@@ -67,6 +96,8 @@ export function AppointmentSettingsPanel({ settings }: { settings: AppointmentSe
               bookingLabel: bookingLabel.trim() || null,
               reminderHours,
               recipients: RECIPIENTS.filter((item) => recipients.includes(item)),
+              // Tylko gdy backend zna pole (inaczej odrzuciłby całe wejście); pusty tekst usuwa numer.
+              ...(phoneSettings ? { contactPhone: typedPhone.trim() } : {}),
             },
           },
         });
@@ -102,6 +133,29 @@ export function AppointmentSettingsPanel({ settings }: { settings: AppointmentSe
           </label>
         ))}
       </fieldset>
+
+      {phoneSettings && phoneHint && (
+        <label className="flex max-w-sm flex-col gap-1 text-[13px] font-semibold">
+          Telefon do umawiania wizyt{mode === 'PHONE' ? '' : ' (opcjonalnie)'}
+          <Input
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            placeholder="22 123 45 67"
+            value={typedPhone}
+            disabled={disabled}
+            onChange={(event) => setContactPhone(event.target.value)}
+            aria-invalid={phoneError}
+            data-testid="appointments-settings-contact-phone"
+          />
+          <span
+            className={`font-normal ${phoneHint.tone === 'warning' ? 'text-status-warning' : 'text-label-secondary'}`}
+            data-testid="appointments-settings-contact-phone-hint"
+          >
+            {phoneHint.text}
+          </span>
+        </label>
+      )}
 
       <fieldset className="grid gap-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]" disabled={disabled}>
         <label className="flex flex-col gap-1 text-[13px] font-semibold">

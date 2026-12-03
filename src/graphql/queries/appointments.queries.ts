@@ -1,5 +1,10 @@
 import { gql, type TypedDocumentNode } from '@apollo/client';
-import type { AppointmentAgendaItem, AppointmentRequestQueueItem, AppointmentSettings } from '@/graphql/types';
+import type {
+  AppointmentAgendaItem,
+  AppointmentRequestQueueItem,
+  AppointmentSettings,
+  AppointmentSettingsPhone,
+} from '@/graphql/types';
 
 // SPEC-077. Gabinet i użytkownik idą z tokenu backendu; żadne zapytanie nie przyjmuje organizationId.
 
@@ -74,6 +79,18 @@ export const GET_APPOINTMENT_SETTINGS_QUERY: TypedDocumentNode<{ appointmentSett
       }
     }
   `;
+
+/** Osobno od ustawień: błąd (backend bez pól numeru) chowa tylko pole numeru, nie całą stronę „Wizyty”. */
+export const GET_APPOINTMENT_SETTINGS_PHONE_QUERY: TypedDocumentNode<{
+  appointmentSettings: AppointmentSettingsPhone | null;
+}> = gql`
+  query GetAppointmentSettingsPhone {
+    appointmentSettings {
+      contactPhone
+      patientPhone
+    }
+  }
+`;
 
 export const GET_APPOINTMENT_REQUESTS_OPEN_COUNT_QUERY: TypedDocumentNode<{ appointmentRequestsOpenCount: number }> =
   gql`
