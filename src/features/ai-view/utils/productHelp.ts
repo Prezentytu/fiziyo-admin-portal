@@ -47,7 +47,7 @@ export type ProductHelpTopic = ProductHelpSpec['topic'];
 const REPORT_COMMAND =
   /\b(?:(?:zg[lł]o[śs](?:i[ćc])?|zaraport(?:uj|owa[ćc]))\s+(?:(?:ten|to|taki)\s+)?(?:b[łl][ąa]d|bug(?:a)?|problem|usterk[ęe]|do\s+(?:supportu|pomocy))|(?:napisz|wy[śs]lij|przeka[żz])\s+(?:(?:wiadomo[śs][ćc]|zg[lł]oszenie)\s+)?do\s+supportu|kontakt\s+z\s+supportem|otw[oó]rz\s+formularz\s+(?:zg[lł]oszenia|b[łl][ęe]du))/iu;
 const FEATURE_REQUEST_COMMAND =
-  /\b(?:(?:zg[lł]o[śs](?:i[ćc])?|przekaza[ćc]|wys[lł]a[ćc]|mam)\s+(?:(?:ten|t[ęe]|now[yą])\s+)?(?:pomys[lł]|sugesti[ęe]|potrzeb[ęe](?:\s+funkcji)?|propozycj[ęe]\s+funkcji|pro[śs]b[ęe]\s+o\s+funkcj[ęe]|brakuj[ąa]c[ąa]\s+funkcj[ęe])(?!\p{L})|zaproponuj\s+(?:now[ąa]\s+)?(?:funkcj[ęe]|usprawnienie)|otw[oó]rz\s+formularz\s+sugestii)/iu;
+  /\b(?:(?:zg[lł]o[śs](?:i[ćc])?|przekaza[ćc]|wys[lł]a[ćc])\s+(?:(?:ten|t[ęe]|now[yą])\s+)?(?:pomys[lł]|sugesti[ęe]|potrzeb[ęe](?:\s+funkcji)?|propozycj[ęe]\s+funkcji|pro[śs]b[ęe]\s+o\s+funkcj[ęe]|brakuj[ąa]c[ąa]\s+funkcj[ęe])(?!\p{L})|zaproponuj\s+(?:now[ąa]\s+)?funkcj[ęe]|otw[oó]rz\s+formularz\s+sugestii)/iu;
 const PLAN_REPORT =
   'Pacjent nie widzi przypisanego zestawu w aplikacji mobilnej po sprawdzeniu połączenia z gabinetem.';
 
