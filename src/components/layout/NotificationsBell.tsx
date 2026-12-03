@@ -15,6 +15,7 @@ import { DUPLICATE_REVIEW_NOTES_PREFIX, duplicateReviewReason } from '@/features
 import {
   canMarkSignalsReviewed,
   PATIENT_SIGNALS_POLL_MS,
+  patientSignalHref,
   patientSignalName,
   selectPatientSignals,
 } from '@/features/patients/utils/patientSignals';
@@ -177,7 +178,7 @@ function ScopedNotificationsBell({
       key: `patient:${item.patientId}`,
       // Bez imienia: do przeglądarki trafia tylko id, imię dobieramy przy wyświetlaniu.
       text: item.activity.label,
-      href: `/patients/${item.patientId}`,
+      href: patientSignalHref(item.patientId, item.reviewedAt),
     })),
   ];
   // Źródło, które jeszcze się ładuje albo padło, nie zmienia swoich wpisów: F5 nie oznacza ich jako przeczytane
@@ -363,7 +364,7 @@ function ScopedNotificationsBell({
                 data-testid={`nav-notifications-item-${item.patientId}`}
               >
                 <Link
-                  href={`/patients/${item.patientId}`}
+                  href={patientSignalHref(item.patientId, item.reviewedAt)}
                   onClick={() => setOpen(false)}
                   className="min-w-0 flex-1"
                   data-testid={`nav-notifications-item-${item.patientId}-link`}
