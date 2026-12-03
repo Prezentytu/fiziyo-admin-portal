@@ -38,4 +38,24 @@ describe('formatChatText (SPEC-076 pkt 5)', () => {
       { text: 'Uwaga **ważne <script>alert(1)</script>', bold: false },
     ]);
   });
+
+  it('zamienia dozwolone ścieżki wewnętrzne portalu i linki markdown na klikalne spany, ignorując obce i zewnętrzne URL-e', () => {
+    expect(
+      parseInlineSpans(
+        'Placówki dodasz pod `/organization?tab=clinics`, a wizyty w [Wizyty](/appointments) lub /finances.'
+      )
+    ).toEqual([
+      { text: 'Placówki dodasz pod ', bold: false },
+      { text: '/organization?tab=clinics', bold: false, href: '/organization?tab=clinics' },
+      { text: ', a wizyty w ', bold: false },
+      { text: 'Wizyty', bold: false, href: '/appointments' },
+      { text: ' lub ', bold: false },
+      { text: '/finances', bold: false, href: '/finances' },
+      { text: '.', bold: false },
+    ]);
+
+    expect(parseInlineSpans('Obcy [klik](https://evil.example) albo /sekretna-trasa')).toEqual([
+      { text: 'Obcy [klik](https://evil.example) albo /sekretna-trasa', bold: false },
+    ]);
+  });
 });

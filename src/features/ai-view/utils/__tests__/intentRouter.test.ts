@@ -263,4 +263,10 @@ describe('routeIntent', () => {
       expect(copdFallback.query).toContain('oddechowe');
     }
   });
+
+  it('navigates locally to extended portal sections when explicitly asked', () => {
+    expect(routeIntent('otwórz wizyty', CONTEXT)).toEqual({ component: 'Navigate', route: 'appointments' });
+    expect(routeIntent('przejdź do finansów', CONTEXT)).toEqual({ component: 'Navigate', route: 'finances' });
+    expect(routeIntent('otwórz kosz', CONTEXT)).toEqual({ component: 'Navigate', route: 'trash' });
+  });
 });

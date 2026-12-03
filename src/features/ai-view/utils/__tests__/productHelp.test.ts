@@ -144,4 +144,43 @@ describe('product help routing', () => {
     expect(productHelpFor('Od czego zacząć ćwiczenia po ACL?')).toBeUndefined();
     expect(productHelpFor('Kto z moich pacjentów nie ma konta w aplikacji i komu kończy się plan?')).toBeUndefined();
   });
+
+  it('hands off Wave C multi-domain and explanatory organization questions to AI instead of single-card hijacks', () => {
+    expect(
+      productHelpFor(
+        'Wytłumacz mi różnicę między organizacją a placówką w FiziYo. Kiedy dodać drugą placówkę, a kiedy osobną organizację, i pod jakim adresem w portalu to zrobić?'
+      )
+    ).toBeUndefined();
+    expect(
+      productHelpFor(
+        'Jakie są role w zespole gabinetu w FiziYo, czym się różnią i jak działa ustawienie widoczności pacjentów? Gdzie dokładnie w portalu zaproszę fizjoterapeutę i zmienię te ustawienia?'
+      )
+    ).toBeUndefined();
+    expect(
+      productHelpFor(
+        'Gdzie w portalu znajdę finanse, rozliczenia gabinetu oraz limit kredytów AI? Jak dokładnie działają kredyty i co się dzieje po ich wyczerpaniu?'
+      )
+    ).toBeUndefined();
+    expect(
+      productHelpFor(
+        'Jak dodać dziecko lub seniora na koncie bliskiej osoby w FiziYo i jak przekazać plan osobie bez smartfona?'
+      )
+    ).toBeUndefined();
+    expect(
+      productHelpFor(
+        'Gdzie w portalu znajdę Kosz żeby przywrócić usunięty zestaw, gdzie jest Import dokumentów i gdzie mogę zgłosić sprawę w zakładce Wsparcie?'
+      )
+    ).toBeUndefined();
+    expect(
+      productHelpFor(
+        'Zrób mi krótką ściągawkę z dokładnymi ścieżkami / linkami w portalu: gdzie zmienię logo i profil firmy, dodam placówkę, ustawię widoczność pacjentów i sprawdzę Co nowego?'
+      )
+    ).toBeUndefined();
+  });
+
+  it('routes single-topic appointments and clinic finances questions without capturing invoice commands', () => {
+    expect(productHelpFor('Jak działają prośby o wizytę i gdzie są ustawienia wizyt?')?.topic).toBe('appointments');
+    expect(productHelpFor('Gdzie sprawdzę finanse i rozliczenia gabinetu z FiziYo?')?.topic).toBe('finances');
+    expect(productHelpFor('Wystaw fakturę za wizytę pacjentowi')).toBeUndefined();
+  });
 });

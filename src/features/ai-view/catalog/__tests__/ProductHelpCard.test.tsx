@@ -129,4 +129,16 @@ describe('product help cards', () => {
       screen.getByText(/Aplikacja nie ma obecnie bezpośredniego czatu pacjent–terapeuta/)
     ).toBeInTheDocument();
   });
+
+  it('renders appointments and finances cards with clear bullets and direct links', () => {
+    const { rerender } = render(
+      <ProductHelpCard {...props} spec={{ component: 'ProductHelp', topic: 'appointments' }} />
+    );
+    expect(screen.getByRole('link', { name: 'Otwórz Wizyty' })).toHaveAttribute('href', '/appointments');
+    expect(screen.getByText(/Rezerwacja online/i)).toBeInTheDocument();
+
+    rerender(<ProductHelpCard {...props} spec={{ component: 'ProductHelp', topic: 'finances' }} />);
+    expect(screen.getByRole('link', { name: 'Otwórz Finanse' })).toHaveAttribute('href', '/finances');
+    expect(screen.getByText(/Dane do faktur VAT gabinetu/)).toBeInTheDocument();
+  });
 });

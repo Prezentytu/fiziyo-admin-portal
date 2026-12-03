@@ -1,6 +1,7 @@
 'use client';
 
 import { memo, useCallback, useEffect, useRef, useState, type DragEvent, type RefObject } from 'react';
+import Link from 'next/link';
 import {
   ArrowDown,
   CalendarDays,
@@ -111,15 +112,31 @@ function InlineSpans({ spans, animate }: { readonly spans: readonly ChatTextSpan
   if (!animate) {
     return (
       <>
-        {spans.map((span, index) =>
-          span.bold ? (
+        {spans.map((span, index) => {
+          const inner = span.bold ? (
+            <strong className="font-semibold text-foreground">{span.text}</strong>
+          ) : (
+            span.text
+          );
+          if (span.href) {
+            return (
+              <Link
+                key={index}
+                href={span.href}
+                className="font-medium text-tint underline underline-offset-2 hover:opacity-80"
+              >
+                {inner}
+              </Link>
+            );
+          }
+          return span.bold ? (
             <strong key={index} className="font-semibold text-foreground">
               {span.text}
             </strong>
           ) : (
             <span key={index}>{span.text}</span>
-          )
-        )}
+          );
+        })}
       </>
     );
   }
@@ -137,6 +154,17 @@ function InlineSpans({ spans, animate }: { readonly spans: readonly ChatTextSpan
             </span>
           );
         });
+        if (span.href) {
+          return (
+            <Link
+              key={spanIdx}
+              href={span.href}
+              className="font-medium text-tint underline underline-offset-2 hover:opacity-80"
+            >
+              {span.bold ? <strong className="font-semibold">{content}</strong> : content}
+            </Link>
+          );
+        }
         return span.bold ? (
           <strong key={spanIdx} className="font-semibold text-foreground">
             {content}

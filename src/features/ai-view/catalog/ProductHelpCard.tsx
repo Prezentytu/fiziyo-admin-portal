@@ -61,27 +61,49 @@ export const PRODUCT_HELP_EXTERNAL_URLS = [
 const guides = {
   'company-profile': {
     title: 'Profil firmy',
-    text: 'Otwórz Ustawienia → Profil firmy. W tym miejscu zmienisz nazwę, opis i logo aktywnej organizacji.',
+    text: 'Otwórz /settings?tab=organization (Ustawienia → Profil firmy). Zmienisz tam nazwę, opis, logo oraz ustawienia ćwiczeń aktywnej organizacji.',
     link: { href: '/settings?tab=organization', label: 'Otwórz Profil firmy' },
   },
   organizations: {
     title: 'Twoje organizacje',
-    text: 'W Ustawienia → Organizacje znajdziesz listę swoich organizacji i opcję „Dołącz do organizacji”.',
+    text: 'Przełączasz aktywną organizację w selektorze „Aktywna organizacja” na dole lewego menu, a w /settings?tab=organizations utworzysz nową organizację lub dołączysz linkiem zaproszenia.',
     link: { href: '/settings?tab=organizations', label: 'Otwórz Organizacje' },
+  },
+  appointments: {
+    title: 'Wizyty i prośby o wizytę',
+    text: 'Obsługa wizyt działa pod /appointments (włączana per gabinet flagą — bez niej widać zapowiedź „Wkrótce dostępne”):',
+    bullets: [
+      'Prośby — pacjent wysyła z aplikacji ustrukturyzowaną prośbę bez czatu, a gabinet odpowiada 1 kliknięciem (akceptacja, propozycja terminów do 2 rund lub „Oddzwonimy”)',
+      'Najbliższe — podgląd potwierdzonych wizyt gabinetu',
+      'Ustawienia — tryb umawiania (Prośba w aplikacji, Rezerwacja online np. Booksy / ZnanyLekarz, albo Telefon), odbiorcy próśb i przypomnienie przed wizytą',
+    ],
+    footerNote: 'Ustawienia wizyt edytuje właściciel albo administrator gabinetu.',
+    link: { href: '/appointments', label: 'Otwórz Wizyty' },
+  },
+  finances: {
+    title: 'Finanse i rozliczenia gabinetu',
+    text: 'Pod /finances sprawdzisz bieżące rozliczenie gabinetu z FiziYo (przekierowują tam również /finances/earnings i /finances/payouts):',
+    bullets: [
+      'Bieżące rozliczenie za aktywnych pacjentów i stawkę licencji w miesiącu',
+      'Efektywność zespołu (liczba pacjentów i udział per terapeuta)',
+      'Dane do faktur VAT gabinetu',
+    ],
+    footerNote: 'Sekcja dotyczy rozliczeń gabinetu z FiziYo — nie służy do wystawiania faktur pacjentom.',
+    link: { href: '/finances', label: 'Otwórz Finanse' },
   },
   clinic: {
     title: 'Dodanie placówki',
-    text: 'Menu konta → Organizacja → Placówki → Dodaj placówkę. Podaj nazwę i adres placówki, a następnie wybierz „Utwórz placówkę”.',
+    text: 'Otwórz /organization?tab=clinics (Menu konta → Organizacja → Placówki → Dodaj placówkę). Placówka to dodatkowa lokalizacja w ramach tej samej organizacji.',
     link: { href: '/organization?tab=clinics', label: 'Otwórz Placówki' },
   },
   team: {
     title: 'Zaproszenie do zespołu',
-    text: 'Otwórz Zespół → Pracownicy → Zaproś do zespołu. Wybierz rolę i wyślij zaproszenie e-mailem lub wygeneruj link.',
+    text: 'Otwórz /organization (Zespół → Pracownicy → Zaproś do zespołu). Wybierzesz rolę (Fizjoterapeuta lub Administrator) i wyślesz zaproszenie e-mailem lub linkiem (/organization?tab=invitations).',
     link: teamLink,
   },
   visibility: {
     title: 'Widoczność pacjentów',
-    text: 'W Ustawienia → Profil firmy sprawdzisz przełącznik „Fizjoterapeuci widzą wszystkich pacjentów gabinetu”. Zmiana obejmuje personel aktywnej organizacji.',
+    text: 'W /settings?tab=organization (Ustawienia → Profil firmy) znajdziesz przełącznik „Fizjoterapeuci widzą wszystkich pacjentów gabinetu” — ta sama zasada widoczności obowiązuje w czacie AI.',
     link: { href: '/settings?tab=organization', label: 'Otwórz Profil firmy' },
   },
   collaboration: {
@@ -166,7 +188,7 @@ const guides = {
   },
   'trash-recovery': {
     title: 'Kosz i duplikowanie zestawów',
-    text: 'Usunięte zestawy i ćwiczenia przywrócisz w zakładce Kosz (w menu głównym portalu). Aby zduplikować szablon zestawu, otwórz Zestawy, kliknij menu akcji na karcie zestawu i wybierz „Duplikuj”.',
+    text: 'Usunięte zestawy i ćwiczenia przywrócisz przez 30 dni pod /kosz (przycisk poniżej). Aby zduplikować szablon zestawu, otwórz /exercise-sets, kliknij menu akcji na karcie zestawu i wybierz „Duplikuj”.',
     link: { href: '/kosz', label: 'Otwórz Kosz' },
     secondaryLink: { href: '/exercise-sets', label: 'Otwórz Zestawy' },
   },
