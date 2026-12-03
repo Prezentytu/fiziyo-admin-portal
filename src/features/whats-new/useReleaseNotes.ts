@@ -18,13 +18,18 @@ import { UNSEEN_RELEASE_NOTE_POLL_MS } from './utils/releaseNotes';
  * an error (e.g. an API without release notes) hides the feature instead of breaking the shell.
  */
 export function useUnseenReleaseNote(): ReleaseNote | null {
+  return useUnseenReleaseNoteState().note;
+}
+
+/** Jak `useUnseenReleaseNote`, ale odróżnia „brak wydania” (`loaded`) od „jeszcze się ładuje albo błąd”. */
+export function useUnseenReleaseNoteState(): { note: ReleaseNote | null; loaded: boolean } {
   const { data } = useQuery<GetUnseenReleaseNoteResponse>(GET_UNSEEN_RELEASE_NOTE_QUERY, {
     fetchPolicy: 'cache-first',
     pollInterval: UNSEEN_RELEASE_NOTE_POLL_MS,
     skipPollAttempt: () => document.hidden,
     errorPolicy: 'all',
   });
-  return data?.unseenReleaseNote ?? null;
+  return { note: data?.unseenReleaseNote ?? null, loaded: data !== undefined };
 }
 
 /** Marks a release as seen and refreshes every `unseenReleaseNote` reader; failures stay silent (retry on next visit). */

@@ -92,15 +92,11 @@ export function shouldShowReleaseBanner(
 }
 
 /**
- * Licznik dzwonka: zgłoszenia pacjentów plus jedno wysłane, nieobejrzane wydanie portalu
- * i jedna pozycja za nieprzeczytane wiadomości od zespołu FiziYo.
+ * Licznik dzwonka: zgłoszenia pacjentów plus jedno wysłane, nieobejrzane wydanie portalu.
+ * Wiadomości od zespołu FiziYo liczy ikona Wsparcia, nie dzwonek.
  */
-export function notificationsBellCount(
-  signalCount: number,
-  note: Pick<ReleaseNote, 'notified'> | null,
-  hasTeamMessage = false
-): number {
-  return signalCount + (note?.notified ? 1 : 0) + (hasTeamMessage ? 1 : 0);
+export function notificationsBellCount(signalCount: number, note: Pick<ReleaseNote, 'notified'> | null): number {
+  return signalCount + (note?.notified ? 1 : 0);
 }
 
 export function notificationsBellLabel(

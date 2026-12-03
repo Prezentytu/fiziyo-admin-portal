@@ -190,11 +190,13 @@ Strony organizacji (tylko owner/admin) są w menu konta, nie w sidebarze. Menu r
 | `nav-breadcrumb-item-{n}`               | Element breadcrumb                                     | `Header.tsx`            |
 | `nav-notifications-btn`                 | Przycisk powiadomień (dzwoneczek)                      | `NotificationsBell.tsx` |
 | `nav-notifications-count`               | Licznik zgłoszeń pacjentów i decyzji FiziYo            | `NotificationsBell.tsx` |
-| `nav-notifications-panel`               | Zgłoszenia pacjentów i decyzje o zgłoszeniach ćwiczeń  | `NotificationsBell.tsx` |
+| `nav-notifications-panel`               | Powiadomienia: zespół, wersje, wizyty, zgłoszenia      | `NotificationsBell.tsx` |
 | `nav-notifications-empty`               | Brak zgłoszeń                                          | `NotificationsBell.tsx` |
 | `nav-notifications-unavailable`         | Zgłoszenia się wczytują albo nie dało się wczytać      | `NotificationsBell.tsx` |
 | `nav-notifications-item-{patientId}`    | Pacjent ze zgłoszeniem (`-link`, `-reviewed-btn`)      | `NotificationsBell.tsx` |
 | `nav-notifications-duplicate-{id}-link` | Decyzja o duplikacie i link do ćwiczenia w organizacji | `NotificationsBell.tsx` |
+| `nav-notifications-history`             | Sekcja „Wcześniej”: przeczytane, na szaro              | `NotificationsBell.tsx` |
+| `nav-notifications-history-item`        | Jedna linijka przeczytanego powiadomienia z linkiem    | `NotificationsBell.tsx` |
 
 > **Uwaga:** UserMenu został usunięty z Headera. Wszystkie funkcje profilu są teraz w `UserProfileFooter` (lewy dolny róg sidebara) - wzorzec Linear/Slack.
 

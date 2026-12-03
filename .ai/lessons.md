@@ -18,6 +18,14 @@ Marker `[egzekwowane: <ścieżka>]` na końcu linii **Reguła** = test, lint alb
 
 ## Wpisy
 
+### 2026-12-03 - Historia dzwonka przeżywała wylogowanie
+
+- **Kategoria**: `Auth`
+- **Problem**: Klucz `fiziyo:notifications-history:` trzymał 30 dni dane pacjentów i prywatnych ćwiczeń po wylogowaniu.
+- **Przyczyna**: Prefiks powstał w dzwonku, z dala od listy czyszczonych kluczy; reguła audytu była tylko tekstem.
+- **Rozwiązanie**: Prefiks to stała w `src/lib/auth/userBrowserState.ts`.
+- **Reguła**: Klucz localStorage z danymi gabinetu definiuj w `userBrowserState.ts` i dopisz do `clearUserBrowserState`. [egzekwowane: src/lib/auth/__tests__/useAppSignOut.test.tsx]
+
 ### 2026-12-02 - Edycja zdjęć ćwiczenia innego gabinetu
 
 - **Kategoria**: `Auth`
