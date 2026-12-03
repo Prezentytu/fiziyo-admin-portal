@@ -1,6 +1,6 @@
 'use client';
 
-import { ApolloClient, InMemoryCache, ApolloLink, split } from '@apollo/client';
+import { ApolloClient, ApolloLink, split } from '@apollo/client';
 import { ApolloProvider } from '@apollo/client/react';
 import { getMainDefinition } from '@apollo/client/utilities';
 import { useAuth } from '@clerk/nextjs';
@@ -13,6 +13,7 @@ import { setActiveBackendTokenSource } from '@/graphql/providers/activeBackendTo
 import { BackendAuthTokenProvider } from '@/graphql/providers/BackendAuthTokenProvider';
 import { clearUserBrowserState } from '@/lib/auth/userBrowserState';
 import { clearBackendToken } from '@/lib/tokenCache';
+import { createApolloCache } from './cache';
 import { useResetOnUserChange } from './useResetOnUserChange';
 
 // ZMIANA 2025: Używamy BackendAuthTokenProvider zamiast bezpośrednio Clerk
@@ -61,7 +62,7 @@ export function ApolloWrapper({ children }: { children: React.ReactNode }) {
 
     return new ApolloClient({
       link: splitLink,
-      cache: new InMemoryCache(),
+      cache: createApolloCache(),
     });
   }, []); // Pusty array - client tworzony tylko raz
 
