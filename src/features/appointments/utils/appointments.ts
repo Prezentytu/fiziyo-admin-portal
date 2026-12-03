@@ -1,5 +1,6 @@
 import type {
   AppointmentDayPart,
+  AppointmentMode,
   AppointmentRecipient,
   AppointmentRequestQueueItem,
   AppointmentRequestReason,
@@ -218,4 +219,33 @@ export function isValidBookingUrl(value: string): boolean {
 /** Badge w menu i dzwonku: same prośby czekające na gabinet, które trafiają do wywołującego. */
 export function appointmentsBadge(openCount: number | null | undefined): number {
   return openCount && openCount > 0 ? openCount : 0;
+}
+
+/** Ten sam test kształtu numeru co w backendzie: pacjent dzwoni pod ten numer jednym dotknięciem. */
+export function isValidContactPhone(value: string): boolean {
+  const trimmed = value.trim().replace(/\s+/g, ' ');
+  return /^\+?[\d\s()-]{7,20}$/.test(trimmed) && (trimmed.match(/\d/g)?.length ?? 0) >= 6;
+}
+
+/**
+ * Podpowiedź pod polem numeru: skąd pacjent weźmie numer i czy w ogóle go dostanie.
+ * `patientPhone` to numer z backendu po ostatnim zapisie (wpisany albo kontakt placówki).
+ */
+export function contactPhoneHint(input: {
+  mode: AppointmentMode;
+  typedPhone: string;
+  savedPhone: string | null;
+  patientPhone: string | null;
+}): { tone: 'info' | 'warning'; text: string } {
+  const typed = input.typedPhone.trim();
+  if (typed && !isValidContactPhone(typed)) return { tone: 'warning', text: 'Wpisz numer telefonu, np. 22 123 45 67.' };
+  if (typed) return { tone: 'info', text: 'Pacjent zadzwoni pod ten numer jednym dotknięciem w aplikacji.' };
+  if (input.savedPhone)
+    return { tone: 'warning', text: 'Po zapisie numer zniknie. Zostanie tylko kontakt z danych placówki, jeśli jest.' };
+  // Puste pole i nic zapisane: pacjent widzi kontakt placówki (backend liczy go jako rezerwę).
+  if (input.patientPhone)
+    return { tone: 'info', text: `Pacjent zobaczy numer z danych placówki: ${input.patientPhone}.` };
+  if (input.mode === 'PHONE')
+    return { tone: 'warning', text: 'Bez numeru pacjent nie będzie wiedział, gdzie zadzwonić po wizytę.' };
+  return { tone: 'info', text: 'Pacjent zobaczy go, gdy gabinet poprosi o kontakt telefoniczny.' };
 }

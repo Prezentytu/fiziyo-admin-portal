@@ -6,9 +6,11 @@ import {
   canConfirm,
   canPropose,
   canRespond,
+  contactPhoneHint,
   contextLine,
   groupAgendaByDay,
   isValidBookingUrl,
+  isValidContactPhone,
   preferenceLabel,
   resolveTherapistChoice,
   suggestedDate,
@@ -175,5 +177,29 @@ describe('appointmentsBadge', () => {
     expect(appointmentsBadge(undefined)).toBe(0);
     expect(appointmentsBadge(null)).toBe(0);
     expect(appointmentsBadge(2)).toBe(2);
+  });
+});
+
+describe('telefon do umawiania wizyt', () => {
+  it('przyjmuje typowe zapisy numeru, odrzuca tekst i za krótkie', () => {
+    expect(isValidContactPhone('22 123 45 67')).toBe(true);
+    expect(isValidContactPhone('+48 600-100-200')).toBe(true);
+    expect(isValidContactPhone('(22) 123 45 67')).toBe(true);
+    expect(isValidContactPhone('ul. Długa 5')).toBe(false);
+    expect(isValidContactPhone('12345')).toBe(false);
+  });
+
+  const base = { mode: 'PHONE' as const, typedPhone: '', savedPhone: null, patientPhone: null };
+
+  it('mówi, skąd pacjent weźmie numer', () => {
+    expect(contactPhoneHint({ ...base, typedPhone: 'abc' }).tone).toBe('warning');
+    expect(contactPhoneHint({ ...base, typedPhone: '22 123 45 67' }).text).toContain('jednym dotknięciem');
+    expect(contactPhoneHint({ ...base, savedPhone: '22 123 45 67' }).text).toContain('zniknie');
+    expect(contactPhoneHint({ ...base, patientPhone: '22 999 88 77' }).text).toContain('22 999 88 77');
+  });
+
+  it('ostrzega tylko w trybie telefonu, gdy nie ma żadnego numeru', () => {
+    expect(contactPhoneHint(base).tone).toBe('warning');
+    expect(contactPhoneHint({ ...base, mode: 'IN_APP' }).tone).toBe('info');
   });
 });
