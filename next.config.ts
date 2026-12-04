@@ -9,6 +9,8 @@ const withBundleAnalyzer = bundleAnalyzer({
 });
 
 const nextConfig: NextConfig = {
+  // Per-deployment id: an open tab reloads on the next navigation after a deploy instead of running old code.
+  deploymentId: process.env.VERCEL_DEPLOYMENT_ID || undefined,
   env: {
     // Zgłoszenia podają ten tekst w „Wersja:” (src/services/feedbackService.ts).
     NEXT_PUBLIC_APP_VERSION: buildAppVersionLabel(process.env, packageJson.version),
