@@ -54,7 +54,7 @@ interface NumberControlProps {
   readonly testIdPrefix: string;
 }
 
-function NumberControl({ value, min, max, onChange, disabled = false, testIdPrefix }: NumberControlProps) {
+export function NumberControl({ value, min, max, onChange, disabled = false, testIdPrefix }: NumberControlProps) {
   const decrement = () => onChange(Math.max(min, value - 1));
   const increment = () => onChange(Math.min(max, value + 1));
 

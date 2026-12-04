@@ -2,14 +2,24 @@
 
 import { useMemo, useState } from 'react';
 import { Calendar, Zap, ArrowRight, MessageSquareText } from 'lucide-react';
-import { addWeeks, differenceInDays, format } from 'date-fns';
+import { addWeeks, format } from 'date-fns';
 import { ScheduleSummary } from '@/components/shared';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { formatEstimatedTime } from '@/utils/exerciseTime';
 import { getDefaultPlanEndDate } from './utils/scheduleUtils';
 import { FREQUENCY_DAYS, detectFrequencyType } from './utils/frequencyPresets';
-import { CardOption, FrequencyFields } from './FrequencyFields';
+import { CardOption, FrequencyFields, NumberControl } from './FrequencyFields';
+import {
+  MAX_CUSTOM_PLAN_WEEKS,
+  PLAN_DURATION_PRESET_WEEKS,
+  detectPlanDurationMode,
+  formatPlanLength,
+  formatWeeks,
+  getApproxPlanWeeks,
+  getPlanLengthDays,
+  type PlanDurationMode,
+} from './utils/planDuration';
 import { ASSIGNMENT_NOTE_MAX_LENGTH } from './utils/assignmentWizardUtils';
 import type { Frequency } from './types';
 
@@ -26,21 +36,16 @@ interface ScheduleStepProps {
   readonly onNoteChange?: (note: string) => void;
 }
 
-type DurationType = 'WEEKS_2' | 'WEEKS_4' | 'WEEKS_8' | 'CUSTOM';
-
 interface SchedulePayload {
   frequencyType: 'DAILY' | 'SPECIFIC_DAYS';
   timesPerDay: number;
   selectedDays: string[];
-  duration: DurationType;
+  duration: string;
+  durationDays: number;
 }
 
-function detectDurationType(startDate: Date, endDate: Date): DurationType {
-  const days = differenceInDays(endDate, startDate);
-  if (days >= 12 && days <= 16) return 'WEEKS_2';
-  if (days >= 26 && days <= 32) return 'WEEKS_4';
-  if (days >= 54 && days <= 60) return 'WEEKS_8';
-  return 'CUSTOM';
+function durationTestId(weeks: number): string {
+  return `assign-schedule-duration-${weeks}-${weeks === 1 ? 'week' : 'weeks'}`;
 }
 
 export function ScheduleStep({
@@ -54,10 +59,11 @@ export function ScheduleStep({
   note = '',
   onNoteChange,
 }: ScheduleStepProps) {
-  const [durationType, setDurationType] = useState<DurationType>(() => detectDurationType(startDate, endDate));
-  const [isCustomDateDirty, setIsCustomDateDirty] = useState(false);
+  const [durationMode, setDurationMode] = useState<PlanDurationMode>(() => detectPlanDurationMode(startDate, endDate));
 
   const frequencyType = useMemo(() => detectFrequencyType(frequency), [frequency]);
+  const planLengthDays = getPlanLengthDays(startDate, endDate);
+  const customWeeks = getApproxPlanWeeks(startDate, endDate);
 
   const estimatedDailyDurationSeconds = estimatedSessionDurationSeconds * Math.max(1, frequency.timesPerDay ?? 1);
 
@@ -66,33 +72,38 @@ export function ScheduleStep({
       frequencyType: frequencyType === 'SPECIFIC_DAYS' ? 'SPECIFIC_DAYS' : 'DAILY',
       timesPerDay: frequency.timesPerDay ?? 1,
       selectedDays: FREQUENCY_DAYS.filter((day) => frequency[day.key]).map((day) => day.api),
-      duration: durationType,
+      duration: durationMode === 'CUSTOM' ? 'CUSTOM' : `WEEKS_${durationMode}`,
+      durationDays: planLengthDays,
     }),
-    [durationType, frequency, frequencyType]
+    [durationMode, frequency, frequencyType, planLengthDays]
   );
 
-  const applyDurationType = (nextType: DurationType) => {
-    setDurationType(nextType);
-    setIsCustomDateDirty(false);
+  const selectPresetWeeks = (weeks: number) => {
+    setDurationMode(weeks);
+    onEndDateChange(addWeeks(startDate, weeks));
+  };
 
-    if (nextType === 'WEEKS_2') {
-      onEndDateChange(addWeeks(startDate, 2));
-      return;
-    }
-    if (nextType === 'WEEKS_4') {
-      onEndDateChange(addWeeks(startDate, 4));
-      return;
-    }
-    if (nextType === 'WEEKS_8') {
-      onEndDateChange(addWeeks(startDate, 8));
-      return;
-    }
+  const selectCustom = () => {
+    setDurationMode('CUSTOM');
   };
 
   const handleCustomEndDate = (dateString: string) => {
-    setIsCustomDateDirty(true);
-    setDurationType('CUSTOM');
+    if (!dateString) return;
+    setDurationMode('CUSTOM');
     onEndDateChange(new Date(dateString));
+  };
+
+  const handleStartDate = (dateString: string) => {
+    if (!dateString) return;
+    const nextStartDate = new Date(dateString);
+    onStartDateChange(nextStartDate);
+    if (durationMode !== 'CUSTOM') {
+      onEndDateChange(addWeeks(nextStartDate, durationMode));
+      return;
+    }
+    if (nextStartDate > endDate) {
+      onEndDateChange(getDefaultPlanEndDate(nextStartDate));
+    }
   };
 
   return (
@@ -129,31 +140,43 @@ export function ScheduleStep({
               <Calendar className="w-5 h-5 text-muted-foreground" /> Okres trwania planu
             </h3>
 
-            <div className="grid grid-cols-3 gap-3 shrink-0">
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-3 shrink-0" role="radiogroup" aria-label="Okres trwania planu">
+              {PLAN_DURATION_PRESET_WEEKS.map((weeks) => (
+                <CardOption
+                  key={weeks}
+                  checked={durationMode === weeks}
+                  label={formatWeeks(weeks)}
+                  onSelect={() => selectPresetWeeks(weeks)}
+                  name="duration"
+                  testId={durationTestId(weeks)}
+                />
+              ))}
               <CardOption
-                checked={durationType === 'WEEKS_2' && !isCustomDateDirty}
-                label="2 tygodnie"
-                onSelect={() => applyDurationType('WEEKS_2')}
+                checked={durationMode === 'CUSTOM'}
+                label="Własny"
+                onSelect={selectCustom}
                 name="duration"
-                testId="assign-schedule-duration-2-weeks"
-              />
-              <CardOption
-                checked={durationType === 'WEEKS_4' && !isCustomDateDirty}
-                label="4 tygodnie"
-                onSelect={() => applyDurationType('WEEKS_4')}
-                name="duration"
-                testId="assign-schedule-duration-4-weeks"
-              />
-              <CardOption
-                checked={durationType === 'WEEKS_8' && !isCustomDateDirty}
-                label="8 tygodni"
-                onSelect={() => applyDurationType('WEEKS_8')}
-                name="duration"
-                testId="assign-schedule-duration-8-weeks"
+                testId="assign-schedule-duration-custom"
               />
             </div>
 
-            <div className="pt-6 mt-auto shrink-0">
+            {durationMode === 'CUSTOM' ? (
+              <div className="flex flex-col gap-2 shrink-0" data-testid="assign-schedule-duration-custom-panel">
+                <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Liczba tygodni</span>
+                <NumberControl
+                  value={customWeeks}
+                  min={1}
+                  max={MAX_CUSTOM_PLAN_WEEKS}
+                  onChange={(weeks) => onEndDateChange(addWeeks(startDate, weeks))}
+                  testIdPrefix="assign-schedule-duration-weeks"
+                />
+                <p className="text-xs text-muted-foreground" data-testid="assign-schedule-duration-length">
+                  Plan trwa {formatPlanLength(planLengthDays)}. Dokładny dzień końca ustawisz też datą zakończenia.
+                </p>
+              </div>
+            ) : null}
+
+            <div className="shrink-0">
               <div className="bg-surface-light/40 border border-border/40 rounded-xl p-4 md:p-5">
                  <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-4 items-center">
                   <div>
@@ -161,13 +184,7 @@ export function ScheduleStep({
                     <Input
                       type="date"
                       value={format(startDate, 'yyyy-MM-dd')}
-                      onChange={(event) => {
-                        const nextStartDate = new Date(event.target.value);
-                        onStartDateChange(nextStartDate);
-                        if (nextStartDate > endDate) {
-                          onEndDateChange(getDefaultPlanEndDate(nextStartDate));
-                        }
-                      }}
+                      onChange={(event) => handleStartDate(event.target.value)}
                       className="bg-surface border-border/60 focus:bg-surface text-sm transition-colors"
                       data-testid="assign-schedule-start-date"
                     />
