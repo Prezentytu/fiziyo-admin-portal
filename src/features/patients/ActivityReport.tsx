@@ -7,6 +7,7 @@ import { Activity, BarChart3, CheckCircle2, Flame, FolderKanban, RefreshCw } fro
 import { LoadingState } from '@/components/shared/LoadingState';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { Button } from '@/components/ui/button';
+import { Progress } from '@/components/ui/progress';
 
 import { TherapyStatusCard } from './TherapyStatusCard';
 import { FeelingsHeatmap } from './FeelingsHeatmap';
@@ -33,6 +34,7 @@ import {
   type PatientAssignmentData,
 } from '@/lib/therapyStatus';
 import { summarizeCompletionQuality } from './utils/completionQualitySummary';
+import { buildWeeklyGoalRows, formatWeekRange } from './utils/weeklyGoalRows';
 
 interface ActivityReportProps {
   readonly patientId: string;
@@ -252,6 +254,9 @@ export function ActivityReport({
   const weeklyAdherence =
     (adherenceData as PatientWeeklyAdherenceQueryResponse | undefined)?.patientWeeklyAdherence || [];
 
+  const weeklyGoalRows = buildWeeklyGoalRows(weeklyAdherence, rawAssignments);
+  const weeklyGoalRange = formatWeekRange(weeklyAdherence[0]?.weekStartDate, weeklyAdherence[0]?.weekEndDate);
+
   const qualitySummary = useMemo(() => {
     return summarizeCompletionQuality(workoutSessions.flatMap((session) => session.events || []));
   }, [workoutSessions]);
@@ -380,21 +385,45 @@ export function ActivityReport({
         </div>
       )}
 
-      {weeklyAdherence.length > 0 && (
-        <div className="rounded-xl border border-border/60 bg-background/40 p-4 md:p-5">
-          <p className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            Cel tygodniowy (zalecenia elastyczne)
-          </p>
-          <div className="space-y-2">
-            {weeklyAdherence.map((item) => (
-              <div key={item.assignmentId} className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Sesje w tym tygodniu</span>
-                <span className="font-semibold text-foreground">
-                  {item.completedSessions}/{item.targetSessions}
+      {weeklyGoalRows.length > 0 && (
+        <div
+          className="rounded-xl border border-border/60 bg-background/40 p-4 md:p-5"
+          data-testid="patient-weekly-goal-card"
+        >
+          <div className="mb-3 flex items-baseline justify-between gap-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              Cel tygodniowy (zalecenia elastyczne)
+            </p>
+            {weeklyGoalRange && <p className="text-[11px] text-muted-foreground">{weeklyGoalRange}</p>}
+          </div>
+          <div className="space-y-2.5">
+            {weeklyGoalRows.map((row) => (
+              <div
+                key={row.assignmentId}
+                className="grid grid-cols-[minmax(0,1fr)_6rem_auto] items-center gap-3 text-sm"
+                data-testid="patient-weekly-goal-row"
+              >
+                <span className="truncate text-foreground" title={row.setName}>
+                  {row.setName}
+                </span>
+                <Progress
+                  value={row.target > 0 ? Math.min(100, (row.completed / row.target) * 100) : 0}
+                  className="h-1.5"
+                  indicatorClassName={row.isMet ? 'bg-success' : undefined}
+                  aria-label={`${row.setName}: ${row.completed} z ${row.target} sesji w tym tygodniu`}
+                />
+                <span
+                  className={`flex min-w-[3.25rem] items-center justify-end gap-1 font-semibold tabular-nums ${
+                    row.isMet ? 'text-success' : 'text-foreground'
+                  }`}
+                >
+                  {row.isMet && <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />}
+                  {row.completed}/{row.target}
                 </span>
               </div>
             ))}
           </div>
+          <p className="mt-3 text-[11px] text-muted-foreground">Sesje wykonane w tym tygodniu / cel z zalecenia.</p>
         </div>
       )}
 
