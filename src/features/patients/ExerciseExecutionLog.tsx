@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import { Clock, Dumbbell, Users } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
@@ -7,6 +8,17 @@ import { formatDateWithTime } from '@/lib/therapyStatus';
 import type { ExerciseProgressData } from '@/lib/therapyStatus';
 
 import { formatDifficultyFeedback, formatPainFeedback } from './utils/patientFeedbackScale';
+import { isNewSignalExecution, PATIENT_EXECUTIONS_ANCHOR, PATIENT_SIGNALS_SINCE_PARAM } from './utils/patientSignals';
+
+interface SignalFocus {
+  since: string | null;
+}
+
+/** Wejście z dzwonka (`#ostatnie-wykonania`): co podświetlić. Poza tym wejściem null i nic nie podświetlamy. */
+function readSignalFocus(): SignalFocus | null {
+  if (typeof window === 'undefined' || window.location.hash !== `#${PATIENT_EXECUTIONS_ANCHOR}`) return null;
+  return { since: new URLSearchParams(window.location.search).get(PATIENT_SIGNALS_SINCE_PARAM) };
+}
 
 interface ExerciseExecutionLogProps {
   readonly progress: ExerciseProgressData[];
@@ -46,9 +58,34 @@ export function ExerciseExecutionLog({
     .sort((a, b) => new Date(b.completedAt!).getTime() - new Date(a.completedAt!).getTime())
     .slice(0, maxItems);
 
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [focus, setFocus] = useState<SignalFocus | null>(null);
+  const scrolledRef = useRef(false);
+  useEffect(() => {
+    const sync = () => {
+      scrolledRef.current = false;
+      setFocus(readSignalFocus());
+    };
+    sync();
+    window.addEventListener('hashchange', sync);
+    return () => window.removeEventListener('hashchange', sync);
+  }, []);
+  const hasExecutions = executions.length > 0;
+  // Dane przychodzą po wejściu na stronę, więc przeglądarka nie trafi w kotwicę sama: przewijamy po wczytaniu.
+  useEffect(() => {
+    if (!focus || !hasExecutions || scrolledRef.current) return;
+    scrolledRef.current = true;
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    rootRef.current?.scrollIntoView?.({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
+  }, [focus, hasExecutions]);
+
   return (
     <div
+      id={PATIENT_EXECUTIONS_ANCHOR}
+      ref={rootRef}
+      data-testid="patient-execution-log"
       className={cn(
+        'scroll-mt-24',
         'rounded-xl md:rounded-2xl border border-border/60 bg-background/40 dark:bg-background/20 p-5 md:p-6',
         className
       )}
@@ -73,12 +110,24 @@ export function ExerciseExecutionLog({
               formatScaleMetric('Ból', formatPainFeedback(execution)),
               formatScaleMetric('Trudność', formatDifficultyFeedback(execution)),
             ].filter((metric): metric is string => Boolean(metric));
+            const highlighted = focus !== null && isNewSignalExecution(execution, focus.since);
 
             return (
               <div
                 key={execution.id}
-                className="rounded-lg border border-border/60 bg-surface/70 dark:bg-surface/40 p-3"
+                className={cn(
+                  'rounded-lg border p-3',
+                  highlighted
+                    ? 'border-warning/70 bg-warning/10 ring-1 ring-warning/40'
+                    : 'border-border/60 bg-surface/70 dark:bg-surface/40'
+                )}
+                data-testid={highlighted ? 'patient-execution-new-signal' : undefined}
               >
+                {highlighted && (
+                  <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-warning">
+                    Nowe od pacjenta
+                  </p>
+                )}
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-foreground">

@@ -49,7 +49,8 @@ function attentionLabel(attention: PatientAttention, days: number | null): strin
   const top = attention.reasons[0];
   if (top === 'PAIN') return painLabel(attention);
   if (top === 'DIFFICULTY') return 'Za trudne';
-  if (top === 'NOTE') return 'Nowa notatka';
+  // Komentarz przy wykonaniu ćwiczenia, nie wpis w Notatkach ani Dzienniku pacjenta.
+  if (top === 'NOTE') return 'Komentarz do ćwiczenia';
   if (top === 'INACTIVE' && days !== null) return `Bez treningu od ${days} dni`;
   if (top === 'INACTIVE') return 'Nie zaczął planu';
   return trainingLabel(days);
