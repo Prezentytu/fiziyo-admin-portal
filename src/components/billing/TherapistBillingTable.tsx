@@ -26,10 +26,6 @@ interface TherapistBillingTableProps {
 // Helper Functions
 // ========================================
 
-function formatCurrency(amount: number): string {
-  return `${amount.toLocaleString('pl-PL')} PLN`;
-}
-
 function getInitials(name?: string): string {
   if (!name) return '?';
   const parts = name.trim().split(' ');
@@ -56,17 +52,16 @@ export function TherapistBillingTable({ organizationId, className }: TherapistBi
   const billingStatus = data?.currentBillingStatus;
 
   // Process therapist data
-  const { therapists, totalPatients, totalAmount } = useMemo(() => {
+  const { therapists, totalPatients } = useMemo(() => {
     if (!billingStatus?.therapistBreakdown) {
-      return { therapists: [], totalPatients: 0, totalAmount: 0 };
+      return { therapists: [], totalPatients: 0 };
     }
 
     const sorted = [...billingStatus.therapistBreakdown].sort((a, b) => b.activePatientsCount - a.activePatientsCount);
 
     const total = sorted.reduce((sum, t) => sum + t.activePatientsCount, 0);
-    const amount = sorted.reduce((sum, t) => sum + t.estimatedAmount, 0);
 
-    return { therapists: sorted, totalPatients: total, totalAmount: amount };
+    return { therapists: sorted, totalPatients: total };
   }, [billingStatus?.therapistBreakdown]);
 
   // Loading state
@@ -174,7 +169,7 @@ export function TherapistBillingTable({ organizationId, className }: TherapistBi
           </CardTitle>
 
           <Badge variant="secondary" className="bg-primary/10 text-primary border-0 font-semibold">
-            Suma: {formatCurrency(totalAmount)}
+            Pacjenci: {totalPatients}
           </Badge>
         </div>
       </CardHeader>
@@ -250,18 +245,6 @@ export function TherapistBillingTable({ organizationId, className }: TherapistBi
                   </div>
                 </div>
 
-                {/* Amount */}
-                <div className="shrink-0 text-right">
-                  <p
-                    className={cn(
-                      'text-sm font-semibold tabular-nums transition-colors',
-                      isHovered ? 'text-status-success' : 'text-primary'
-                    )}
-                  >
-                    {formatCurrency(therapist.estimatedAmount)}
-                  </p>
-                </div>
-
                 {/* Chevron */}
                 <ChevronRight
                   className={cn(
@@ -278,7 +261,7 @@ export function TherapistBillingTable({ organizationId, className }: TherapistBi
 
         {/* Footer note */}
         <p className="text-xs text-muted-foreground leading-relaxed mt-4 pt-3 border-t border-border/40">
-          Pasek pokazuje udział procentowy terapeuty w całkowitej liczbie aktywnych licencji Premium.
+          Pasek pokazuje udział procentowy terapeuty w liczbie pacjentów z aktywnym planem w gabinecie.
         </p>
       </CardContent>
     </Card>

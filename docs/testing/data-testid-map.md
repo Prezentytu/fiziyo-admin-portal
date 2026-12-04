@@ -703,9 +703,10 @@ Strony organizacji (tylko owner/admin) są w menu konta, nie w sidebarze. Menu r
 | data-testid                      | Element                                          | Plik                        |
 | -------------------------------- | ------------------------------------------------ | --------------------------- |
 | `dashboard-billing-status-bar`   | Pasek rozliczeń (Dashboard bottom)               | `BillingStatusBar.tsx`      |
+| `dashboard-billing-free-period`  | Etykieta „Okres bezpłatny” w pasku rozliczeń     | `BillingStatusBar.tsx`      |
 | `finances-billing-page`          | Strona Finanse: rozliczenie z FiziYo             | `finances/page.tsx`         |
-| `billing-hero-card`              | Należność za bieżący miesiąc                     | `BillingHeroCard.tsx`       |
-| `billing-hero-amount`            | Kwota należności                                 | `BillingHeroCard.tsx`       |
+| `billing-hero-card`              | Status rozliczenia za bieżący miesiąc            | `BillingHeroCard.tsx`       |
+| `billing-hero-free-period`       | Komunikat „Korzystasz bezpłatnie”                | `BillingHeroCard.tsx`       |
 | `billing-hero-patients`          | Liczba aktywnych pacjentów                       | `BillingHeroCard.tsx`       |
 | `billing-therapist-table`        | Tabela terapeutów                                | `TherapistBillingTable.tsx` |
 | `billing-therapist-search-input` | Wyszukiwarka terapeutów                          | `TherapistBillingTable.tsx` |
