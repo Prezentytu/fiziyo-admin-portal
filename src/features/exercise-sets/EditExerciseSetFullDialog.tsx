@@ -39,6 +39,8 @@ import {
 import { createTagsMap } from '@/utils/tagUtils';
 import { useExercisePickerLibrary } from '@/hooks/useExercisePickerLibrary';
 import { countExerciseUsage, toBuilderExercises } from '@/features/exercise-sets/utils/builderExercises';
+import { useCreateExerciseInSet } from '@/features/exercise-sets/hooks/useCreateExerciseInSet';
+import { ExerciseDialog } from '@/features/exercises/ExerciseDialog';
 import type {
   ExerciseTagsResponse,
   TagCategoriesResponse,
@@ -270,6 +272,7 @@ export function EditExerciseSetFullDialog({
   const {
     exercises: pickerExercises,
     library,
+    loadExercise,
     detailsPending,
     ensureDetailsReady,
   } = useExercisePickerLibrary<PickerExerciseRecord>({
@@ -292,6 +295,19 @@ export function EditExerciseSetFullDialog({
     [pickerExercises, tagsMap]
   );
 
+
+  const toBuilderExercise = useCallback(
+    (record: PickerExerciseRecord) => toBuilderExercises([record], tagsMap)[0],
+    [tagsMap]
+  );
+  const createExercise = useCreateExerciseInSet({
+    loadExercise,
+    toBuilderExercise,
+    selectedInstances,
+    exerciseParams,
+    onSelectedInstancesChange: setSelectedInstances,
+    onExerciseParamsChange: setExerciseParams,
+  });
 
   const builderTags: ExerciseTag[] = useMemo(
     () => tags.map((tag) => ({ id: tag.id, name: tag.name, color: tag.color })),
@@ -555,6 +571,10 @@ export function EditExerciseSetFullDialog({
               isAIGenerating={isGeneratingSetMeta}
               onPreviewExercise={handlePreviewExercise}
               testIdPrefix="set-edit-full"
+              onCreateExercise={createExercise.openCreateExercise}
+              isCreatingExercise={createExercise.isCreatingExercise}
+              createExerciseDescription="Dodaj ćwiczenie i od razu wstaw je do zestawu"
+              createExerciseTestId="set-edit-full-create-exercise-btn"
             />
           </div>
 
@@ -578,6 +598,8 @@ export function EditExerciseSetFullDialog({
             </Button>
           </div>
         </DialogContent>
+
+        <ExerciseDialog {...createExercise.dialogProps} organizationId={organizationId} />
       </Dialog>
 
       <ConfirmDialog

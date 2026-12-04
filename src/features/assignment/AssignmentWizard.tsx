@@ -71,6 +71,7 @@ import {
 import { normalizeExerciseSide } from '@/utils/exerciseEnums';
 import { buildExerciseLoadMutationVars } from '@/utils/exerciseLoadMutation';
 import { buildMappingOverridesFromParams } from '@/features/exercise-sets/utils/buildMappingOverridesFromParams';
+import { exerciseNameFromSearch } from '@/features/exercise-sets/utils/appendCreatedExercise';
 import { countExerciseUsage } from '@/features/exercise-sets/utils/builderExercises';
 import {
   getWizardSteps,
@@ -327,6 +328,7 @@ function AssignmentWizardContent({
   const [builderParams, setBuilderParams] = useState<Map<string, ExerciseParams>>(new Map());
   const markWarmup = useMarkWarmupPositions();
   const [isExerciseDialogOpen, setIsExerciseDialogOpen] = useState(false);
+  const [exerciseDialogInitialName, setExerciseDialogInitialName] = useState('');
   const [isPatientDialogOpen, setIsPatientDialogOpen] = useState(false);
 
   const initialEditSnapshots = useMemo<ExerciseMappingSnapshot[]>(() => {
@@ -1783,7 +1785,10 @@ function AssignmentWizardContent({
             patientName={preselectedPatient?.name}
             showAI={true}
             hideNameSection
-            onCreateExercise={() => setIsExerciseDialogOpen(true)}
+            onCreateExercise={(searchQuery) => {
+              setExerciseDialogInitialName(exerciseNameFromSearch(searchQuery));
+              setIsExerciseDialogOpen(true);
+            }}
             isCreatingExercise={isExerciseDialogOpen}
             showWarmupToggle={!isEditMode}
           />
@@ -2101,6 +2106,7 @@ function AssignmentWizardContent({
         onOpenChange={setIsExerciseDialogOpen}
         organizationId={organizationId}
         onSuccess={handleExerciseDialogSuccess}
+        initialName={exerciseDialogInitialName}
       />
 
       {_therapistId && (

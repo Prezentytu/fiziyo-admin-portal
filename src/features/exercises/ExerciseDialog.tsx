@@ -72,6 +72,8 @@ interface ExerciseDialogProps {
   onSubmitToGlobal?: (exercise: Exercise) => void;
   /** Callback to submit exercise to organization verification */
   onSubmitToOrganizationReview?: (exercise: Exercise) => void;
+  /** Create mode only: starting name (e.g. the search phrase that found nothing). */
+  initialName?: string;
 }
 
 export function ExerciseDialog({
@@ -83,6 +85,7 @@ export function ExerciseDialog({
   onResubmit,
   onSubmitToGlobal,
   onSubmitToOrganizationReview,
+  initialName,
 }: Readonly<ExerciseDialogProps>) {
   const isEditing = !!exercise;
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
@@ -493,6 +496,7 @@ export function ExerciseDialog({
         onOpenChange={onOpenChange}
         organizationId={organizationId}
         onSuccess={onSuccess}
+        initialName={initialName}
       />
     );
   }

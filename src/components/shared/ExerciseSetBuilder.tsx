@@ -54,6 +54,7 @@ import { formatExerciseDuration } from '@/utils/exerciseTime';
 import { buildExerciseLoadParamFields } from '@/utils/exerciseLoadMutation';
 import { cn } from '@/lib/utils';
 import { orderWarmupFirst } from '@/features/exercise-sets/utils/exerciseDependencies';
+import { exerciseNameFromSearch } from '@/features/exercise-sets/utils/appendCreatedExercise';
 import { EMPTY_EXERCISE_PARAMS, getExerciseDefaultParams } from '@/features/exercise-sets/utils/exerciseDefaults';
 import type { ExercisePickerLibraryView } from '@/hooks/useExercisePickerLibrary';
 import type { ExerciseEnrichmentData } from '@/graphql/types/exerciseEnrichment.types';
@@ -217,8 +218,8 @@ export interface ExerciseSetBuilderProps {
    * Default `mapping` keeps inherited section for TEMPLATE set builders.
    */
   cardSurface?: 'mapping' | 'patientPlan';
-  /** Optional quick action rendered in exercise library list. */
-  onCreateExercise?: () => void;
+  /** Optional quick action rendered in exercise library list; receives the current search phrase. */
+  onCreateExercise?: (searchQuery: string) => void;
   isCreatingExercise?: boolean;
   createExerciseLabel?: string;
   createExerciseDescription?: string;
@@ -598,6 +599,8 @@ export function ExerciseSetBuilder({
   const popularExercises = useMemo(() => resolveExercises(library.popularIds), [library.popularIds, resolveExercises]);
   const pageExercises = useMemo(() => resolveExercises(library.itemIds), [library.itemIds, resolveExercises]);
 
+  const createExercisePhrase = exerciseNameFromSearch(searchQuery);
+
   // Popularne są pokazane osobno nad listą, więc lista „Wszystkie” ich nie powtarza.
   const showPopular = !searchQuery.trim() && sourceFilter === 'all' && popularExercises.length > 0;
   const listedExercises = useMemo(() => {
@@ -856,9 +859,9 @@ export function ExerciseSetBuilder({
               {onCreateExercise && (
                 <div className="mb-3">
                   <ExerciseLibraryActionItem
-                    label={createExerciseLabel}
+                    label={createExercisePhrase ? `Utwórz „${createExercisePhrase}”` : createExerciseLabel}
                     description={createExerciseDescription}
-                    onClick={onCreateExercise}
+                    onClick={() => onCreateExercise(searchQuery)}
                     isLoading={isCreatingExercise}
                     testId={createExerciseTestId}
                   />

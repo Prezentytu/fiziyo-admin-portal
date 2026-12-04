@@ -174,6 +174,8 @@ interface CreateExerciseWizardProps {
   onOpenChange: (open: boolean) => void;
   organizationId: string;
   onSuccess?: (event: CreateExerciseWizardSuccessEvent) => void;
+  /** Name typed in a picker search that found nothing; the form starts with it. */
+  initialName?: string;
 }
 
 export interface CreateExerciseWizardSuccessEvent {
@@ -997,7 +999,13 @@ function SuggestionCard({
 // ============================================================
 // MAIN COMPONENT
 // ============================================================
-export function CreateExerciseWizard({ open, onOpenChange, organizationId, onSuccess }: CreateExerciseWizardProps) {
+export function CreateExerciseWizard({
+  open,
+  onOpenChange,
+  organizationId,
+  onSuccess,
+  initialName = '',
+}: CreateExerciseWizardProps) {
   const router = useRouter();
   const [data, setData] = useState<ExerciseData>(DEFAULT_DATA);
   const [mediaFiles, setMediaFiles] = useState<File[]>([]);
@@ -1114,14 +1122,14 @@ export function CreateExerciseWizard({ open, onOpenChange, organizationId, onSuc
   // Check if form has changes
   const hasChanges = useMemo(() => {
     return (
-      data.name !== '' ||
+      data.name !== initialName ||
       data.description !== '' ||
       mediaFiles.length > 0 ||
       data.mainTags.length > 0 ||
       data.additionalTags.length > 0 ||
       !enrichmentDraft.isEmpty
     );
-  }, [data, mediaFiles, enrichmentDraft.isEmpty]);
+  }, [data, initialName, mediaFiles, enrichmentDraft.isEmpty]);
 
   const totalDuration = useMemo(
     () =>
@@ -1218,6 +1226,12 @@ export function CreateExerciseWizard({ open, onOpenChange, organizationId, onSuc
       resetForm();
     }
   }, [open, resetForm]);
+
+  useEffect(() => {
+    if (open && initialName) {
+      setData((previous) => (previous.name ? previous : { ...previous, name: initialName }));
+    }
+  }, [open, initialName]);
 
   // Focus name input when opened
   useEffect(() => {
