@@ -10,6 +10,8 @@ export const productHelpSchema = z.object({
     'organizations',
     'appointments',
     'finances',
+    'verification-process',
+    'close-ones',
     'visibility',
     'collaboration',
     'team',
@@ -43,9 +45,9 @@ export type ProductHelpSpec = z.infer<typeof productHelpSchema>;
 export type ProductHelpTopic = ProductHelpSpec['topic'];
 
 const REPORT_COMMAND =
-  /\b(?:zg[lł]o[śs](?:i[ćc])?|zaraport(?:uj|owa[ćc]))\s+(?:(?:ten|to|taki)\s+)?(?:b[łl][ąa]d|bug(?:a)?|problem|usterk[ęe])/iu;
+  /\b(?:(?:zg[lł]o[śs](?:i[ćc])?|zaraport(?:uj|owa[ćc]))\s+(?:(?:ten|to|taki)\s+)?(?:b[łl][ąa]d|bug(?:a)?|problem|usterk[ęe]|do\s+(?:supportu|pomocy))|(?:napisz|wy[śs]lij|przeka[żz])\s+(?:(?:wiadomo[śs][ćc]|zg[lł]oszenie)\s+)?do\s+supportu|kontakt\s+z\s+supportem|otw[oó]rz\s+formularz\s+(?:zg[lł]oszenia|b[łl][ęe]du))/iu;
 const FEATURE_REQUEST_COMMAND =
-  /\b(?:zg[lł]o[śs](?:i[ćc])?|przekaza[ćc]|wys[lł]a[ćc])\s+(?:(?:ten|t[ęe]|now[yą])\s+)?(?:pomys[lł]|sugesti[ęe]|potrzeb[ęe](?:\s+funkcji)?|propozycj[ęe]\s+funkcji|pro[śs]b[ęe]\s+o\s+funkcj[ęe]|brakuj[ąa]c[ąa]\s+funkcj[ęe])(?!\p{L})/iu;
+  /\b(?:(?:zg[lł]o[śs](?:i[ćc])?|przekaza[ćc]|wys[lł]a[ćc])\s+(?:(?:ten|t[ęe]|now[yą])\s+)?(?:pomys[lł]|sugesti[ęe]|potrzeb[ęe](?:\s+funkcji)?|propozycj[ęe]\s+funkcji|pro[śs]b[ęe]\s+o\s+funkcj[ęe]|brakuj[ąa]c[ąa]\s+funkcj[ęe])(?!\p{L})|zaproponuj\s+(?:now[ąa]\s+)?funkcj[ęe]|otw[oó]rz\s+formularz\s+sugestii)/iu;
 const PLAN_REPORT =
   'Pacjent nie widzi przypisanego zestawu w aplikacji mobilnej po sprawdzeniu połączenia z gabinetem.';
 
@@ -204,12 +206,13 @@ function helpTopic(text: string): ProductHelpTopic | undefined {
   )
     return 'ai-credits';
 
-  // 7. Kosz i duplikowanie szablonu (SPEC-071 / S39a).
+  // 7. Kosz, trwałość usuniętych ćwiczeń w planach i duplikowanie szablonu (SPEC-071 / S39a + H02).
   if (
     /\bkosz(?:u|a|em)?\b.{0,30}\b(?:zestaw|cwiczen|przywr|usun|gdzie|jak)\b|\b(?:przywr[oó]c\w*|odzysk\w*)\b.{0,30}\b(?:usuni\w*|zestaw|cwiczen)|\b(?:z?duplikowa\w*|duplikuj\w*|skopiowa\w*\s+szablon|kopi\w*\s+szablon)\b/.test(
       text
     ) ||
-    /\bgdzie\s+(?:jest|znajde)\s+kosz\b/.test(text)
+    /\bgdzie\s+(?:jest|znajde)\s+kosz\b/.test(text) ||
+    (/\busun(?:e|iete|al\w*|ieci\w*)\b.{0,25}\bcwiczen/.test(text) && /\b(?:aktywn\w*\s+)?plan\w*|pacjent\w*\s+(?:dalej|nadal)\s+widz/.test(text))
   )
     return 'trash-recovery';
 
@@ -245,6 +248,23 @@ function helpTopic(text: string): ProductHelpTopic | undefined {
     )
   )
     return 'appointments';
+
+  if (
+    /\b(?:weryfikacj\w*\s+organizac\w*|weryfikacj\w*\s+(?:ogoln|katalog)|na\s+czym\s+polega\s+weryfikacj|jak\s+dziala\s+weryfikacj|proces\w*\s+weryfikacj|status\w*\s+w\s+weryfikacji)\b/.test(
+      text
+    ) &&
+    !CREATE_SET_OR_PATIENT.test(text) &&
+    !/\b(?:pokaz|znajdz|wylistuj)\b.*\bcwiczen\w*\b/.test(text)
+  )
+    return 'verification-process';
+
+  if (
+    /\b(?:funkcj\w*\s+bliscy|profile\s+rodzin|konto\s+bliskiej\s+osoby|na\s+koncie\s+blisk|dodac\s+(?:dziecko|seniora))\b/.test(
+      text
+    ) &&
+    !CREATE_SET_OR_PATIENT.test(text)
+  )
+    return 'close-ones';
 
   if (
     /\b(?:finanse|finansow\w*|rozliczeni\w*\s+(?:gabinet|miesi|platn|z\s+fiziyo)|dane\s+do\s+faktur\w*\s+vat|efektywnosc\s+zespolu|zarobk\w*|wyplat\w*)\b/.test(
@@ -301,24 +321,25 @@ export function productHelpFor(message: string, previous?: ProductHelpTopic): Pr
   if (!followUp && FEATURE_REQUEST_COMMAND.test(message)) {
     const idea = message
       .replace(FEATURE_REQUEST_COMMAND, '')
-      .replace(/^(?:do\s+fiziyo|zespolowi\s+fiziyo|zespo[lł]owi\s+fiziyo|chc[ęe])\s*/iu, '')
-      .replace(/^[\s.!?,:–-]+|[\s.!?,:–-]+$/g, '')
+      .replace(/^(?:[\s.!?,:–-]+|(?:do\s+fiziyo|zespolowi\s+fiziyo|zespo[lł]owi\s+fiziyo|chc[ęe]|[żz]eby|[żz]e|i[żz]|o\s+tym\s+[żz]e)\s+)+/giu, '')
+      .replace(/[\s.!?,:–-]+$/g, '')
       .trim();
     return {
       component: 'ProductHelp',
       topic: 'feature-request',
-      description: idea.length >= 10 ? idea.slice(0, 2000) : undefined,
+      description: idea.length >= 5 ? idea.slice(0, 2000) : undefined,
     };
   }
   if (!followUp && REPORT_COMMAND.test(message)) {
     const symptom = message
       .replace(REPORT_COMMAND, '')
-      .replace(/^[\s.!?,:–-]+|[\s.!?,:–-]+$/g, '')
+      .replace(/^(?:[\s.!?,:–-]+|(?:[żz]e|i[żz]|o\s+tym\s+[żz]e)\s+)+/giu, '')
+      .replace(/[\s.!?,:–-]+$/g, '')
       .trim();
     return {
       component: 'ProductHelp',
       topic: 'report',
-      description: symptom.length >= 10 ? symptom.slice(0, 2000) : undefined,
+      description: symptom.length >= 5 ? symptom.slice(0, 2000) : undefined,
     };
   }
   const topic = followUp ?? helpTopic(normalized);

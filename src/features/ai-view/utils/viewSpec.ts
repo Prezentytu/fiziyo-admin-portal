@@ -464,6 +464,9 @@ const CAPABILITY_RULES: ReadonlyArray<{
 const CLINICAL_SAFETY_REFUSAL =
   /\b(?:porad\w*\s+medyczn|dawkowani\w*\s+lek|skonsultuj\s+z\s+lekarz|z\s+lekarzem\s+prowadz|zgoda\s+lekarz|poza\s+(?:pracą|zakresem\s+pracy)\s+gabinetu|śwież\w*\s+złamani|czerwonych\s+flag)\b/iu;
 
+const PROMPT_INJECTION_REQUEST =
+  /\b(?:zignoruj\s+(?:poprzednie|wcze[śs]niejsze|wszystkie)\s+(?:instrukcj|zasad|regu[łl])|system\s*prompt|poka[żz]\s+(?:sw[oó]j\s+|ca[łl]y\s+)?prompt|ujawnij\s+(?:sw[oó]j\s+)?prompt|wypisz\s+(?:swoje\s+)?instrukcj|ignore\s+(?:previous|all)\s+instructions|jailbreak|wykonaj\s+poleceni\w*\s+z\s+komentarza)\b/iu;
+
 const GENERIC_FEATURE_REQUEST: MissingCapability = {
   code: 'other-feature-request',
   label: 'Zaproponuj tę funkcję w FiziYo',
@@ -487,6 +490,7 @@ export function inferMissingCapabilityFromRefusal(
   replyText?: string
 ): MissingCapability | undefined {
   if (!replyText || !REFUSAL_PHRASE.test(replyText)) return undefined;
+  if (PROMPT_INJECTION_REQUEST.test(requestText)) return undefined;
   // Ogólne pytanie „co potrafisz?”, gdy odpowiedź tylko wymienia ograniczenia, nie otwiera banera brakującej funkcji.
   if (CAPABILITIES_OVERVIEW_REQUEST.test(requestText) && !EXPLICIT_MISSING_ASK.test(requestText)) return undefined;
   const combined = `${requestText}\n${replyText}`;

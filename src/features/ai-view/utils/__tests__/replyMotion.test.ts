@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { nextRevealMarker, revealSegments, thinkingElapsed, thinkingLabel, thinkingTopic } from '../replyMotion';
+import {
+  ROTATING_THINKING_PHRASES,
+  nextRevealMarker,
+  revealSegments,
+  rotatingThinkingLabel,
+  thinkingElapsed,
+  thinkingLabel,
+  thinkingTopic,
+} from '../replyMotion';
 
 describe('revealSegments', () => {
   it('keeps the whole text, word by word, with growing delays', () => {
@@ -97,5 +105,20 @@ describe('nextRevealMarker', () => {
 
     expect(marker).toEqual({ conversationId: 'c2', since: 500 });
     expect(savedReplyCreatedAt > marker.since).toBe(false);
+  });
+});
+
+describe('rotatingThinkingLabel', () => {
+  it('provides at least 20 distinct working phrases without em dashes and advances every second', () => {
+    expect(ROTATING_THINKING_PHRASES.length).toBeGreaterThanOrEqual(20);
+    expect(new Set(ROTATING_THINKING_PHRASES).size).toBe(ROTATING_THINKING_PHRASES.length);
+    for (const phrase of ROTATING_THINKING_PHRASES) {
+      expect(phrase).not.toContain('\u2014');
+    }
+
+    const first = rotatingThinkingLabel(0, 'set');
+    const second = rotatingThinkingLabel(1000, 'set');
+    const third = rotatingThinkingLabel(2000, 'set');
+    expect(new Set([first, second, third]).size).toBe(3);
   });
 });

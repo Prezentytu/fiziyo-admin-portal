@@ -54,6 +54,10 @@ describe('product help routing', () => {
     'Zaproponuj pomysły na ćwiczenia na kolano',
     'Zaproponuj nowy pomysł na zestaw dla pacjenta',
     'Zaproponuj sugestię ćwiczeń rozciągających',
+    'Mam pomysł na zestaw dla pacjenta po ACL',
+    'Mam pomysł na zestaw dla pani Ani po endoprotezie kolana',
+    'Zaproponuj usprawnienie planu pacjenta',
+    'Zaproponuj usprawnienie planu pana Nowaka',
     'Pokaż podgląd jak u pacjenta dla planu Krystyny',
     'Dodaj pacjenta Jan Kowalski z kręgosłupem',
     'Co się zmieniło u Anny od ostatniej wizyty?',
@@ -182,5 +186,26 @@ describe('product help routing', () => {
     expect(productHelpFor('Jak działają prośby o wizytę i gdzie są ustawienia wizyt?')?.topic).toBe('appointments');
     expect(productHelpFor('Gdzie sprawdzę finanse i rozliczenia gabinetu z FiziYo?')?.topic).toBe('finances');
     expect(productHelpFor('Wystaw fakturę za wizytę pacjentowi')).toBeUndefined();
+  });
+
+  it('routes support/bug complaints and explicit suggestion form requests to report/feature-request without burning credits', () => {
+    const supportBug = productHelpFor('napisz do supportu ze nie dziala pdf');
+    expect(supportBug?.topic).toBe('report');
+    expect(supportBug?.description).toBe('nie dziala pdf');
+
+    const suggestion = productHelpFor('otwórz formularz sugestii');
+    expect(suggestion?.topic).toBe('feature-request');
+
+    const proposal = productHelpFor('zaproponuj funkcję eksportu statystyk gabinetu');
+    expect(proposal?.topic).toBe('feature-request');
+    expect(proposal?.description).toContain('eksportu statystyk');
+  });
+
+  it('routes verification process, close-ones family profiles and deleted exercise permanence questions', () => {
+    expect(productHelpFor('Na czym polega weryfikacja organizacji w FiziYo?')?.topic).toBe('verification-process');
+    expect(productHelpFor('Jak działa funkcja Bliscy i jak dodać dziecko?')?.topic).toBe('close-ones');
+    expect(productHelpFor('Usunąłem ćwiczenie z katalogu — czy pacjent nadal widzi je w aktywnym planie?')?.topic).toBe(
+      'trash-recovery'
+    );
   });
 });

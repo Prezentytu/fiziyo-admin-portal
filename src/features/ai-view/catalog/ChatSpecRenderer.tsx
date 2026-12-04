@@ -30,10 +30,11 @@ interface ChatSpecRendererProps {
   readonly messageId: string;
   readonly chosen?: string;
   readonly request?: string;
+  readonly isNew?: boolean;
 }
 
 /** The only place that maps a card spec (dispatcher, AI or rules, or a flow step) to UI. */
-export function ChatSpecRenderer({ spec, testId, messageId, chosen, request }: ChatSpecRendererProps) {
+export function ChatSpecRenderer({ spec, testId, messageId, chosen, request, isNew }: ChatSpecRendererProps) {
   const common = { messageId, chosen };
   switch (spec.component) {
     case 'SetDraft':
@@ -54,7 +55,7 @@ export function ChatSpecRenderer({ spec, testId, messageId, chosen, request }: C
     case 'PatientPeek':
       return <PatientPeekCard spec={spec} testId={`${testId}-patient-peek`} {...common} />;
     case 'ProductHelp':
-      return <ProductHelpCard spec={spec} testId={`${testId}-product-help`} {...common} />;
+      return <ProductHelpCard spec={spec} testId={`${testId}-product-help`} isNew={isNew} {...common} />;
     case 'Navigate':
       if (spec.route === 'patient-new') {
         return <AddPatientCard spec={{ component: 'AddPatient' }} testId={`${testId}-add-patient`} {...common} />;

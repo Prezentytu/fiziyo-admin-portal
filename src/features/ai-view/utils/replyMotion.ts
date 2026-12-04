@@ -59,7 +59,50 @@ const THINKING_STEPS: Record<ThinkingTopic, readonly ThinkingStep[]> = {
 
 const LONG_WAIT_MS = 20000;
 const LONG_STEP_MS = 6000;
+const ROTATION_STEP_MS = 1000;
 const STILL_WAITING = 'Trwa to dłużej niż zwykle. Możesz poczekać albo zatrzymać i zapytać krócej.';
+
+export const ROTATING_THINKING_PHRASES: readonly string[] = [
+  'Analizuję kontekst rozmowy…',
+  'Przeglądam strukturę katalogu…',
+  'Sprawdzam dopasowanie ćwiczeń…',
+  'Weryfikuję kryteria bezpieczeństwa…',
+  'Dobieram optymalne warianty…',
+  'Sprawdzam parametry i przerwy…',
+  'Uporządkowuję kolejność kroków…',
+  'Dopasowuję propozycję do celu…',
+  'Szukam najlepszych wskazówek…',
+  'Przeliczam szacowany czas…',
+  'Sprawdzam dostępny sprzęt…',
+  'Weryfikuję spójność odpowiedzi…',
+  'Przygotowuję czytelny układ…',
+  'Dopracowuję szczegóły karty…',
+  'Łączę zebrane informacje…',
+  'Sprawdzam możliwe skróty i akcje…',
+  'Weryfikuję czytelność zaleceń…',
+  'Oceniam warianty progresji…',
+  'Kontroluję kompletność danych…',
+  'Układam najważniejsze wnioski…',
+  'Sprawdzam dodatkowe podpowiedzi…',
+  'Finalizuję strukturę propozycji…',
+  'Weryfikuję gotową kartę…',
+  'Już prawie gotowe…',
+];
+
+const TOPIC_ROTATION_OFFSET: Record<ThinkingTopic, number> = {
+  general: 0,
+  exercises: 2,
+  set: 4,
+  patients: 7,
+  document: 10,
+};
+
+/** Rotates through 24 distinct progress messages every second when live steps pause on a slow model turn. */
+export function rotatingThinkingLabel(elapsedMs: number, topic: ThinkingTopic = 'general'): string {
+  const step = Math.floor(Math.max(0, elapsedMs) / ROTATION_STEP_MS);
+  const offset = TOPIC_ROTATION_OFFSET[topic];
+  return ROTATING_THINKING_PHRASES[(offset + step) % ROTATING_THINKING_PHRASES.length];
+}
 
 /**
  * A long wait keeps saying what is going on for the topic, in turns, so the line never freezes
