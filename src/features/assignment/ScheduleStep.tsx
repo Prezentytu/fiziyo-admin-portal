@@ -45,7 +45,7 @@ interface SchedulePayload {
 }
 
 function durationTestId(weeks: number): string {
-  return `assign-schedule-duration-${weeks}-${weeks === 1 ? 'week' : 'weeks'}`;
+  return `assign-schedule-duration-${weeks}-weeks`;
 }
 
 export function ScheduleStep({
@@ -140,7 +140,7 @@ export function ScheduleStep({
               <Calendar className="w-5 h-5 text-muted-foreground" /> Okres trwania planu
             </h3>
 
-            <div className="grid grid-cols-3 sm:grid-cols-4 gap-3 shrink-0" role="radiogroup" aria-label="Okres trwania planu">
+            <div className="grid grid-cols-3 gap-3 shrink-0" role="radiogroup" aria-label="Okres trwania planu">
               {PLAN_DURATION_PRESET_WEEKS.map((weeks) => (
                 <CardOption
                   key={weeks}
@@ -151,13 +151,15 @@ export function ScheduleStep({
                   testId={durationTestId(weeks)}
                 />
               ))}
-              <CardOption
-                checked={durationMode === 'CUSTOM'}
-                label="Własny"
-                onSelect={selectCustom}
-                name="duration"
-                testId="assign-schedule-duration-custom"
-              />
+              <div className="col-span-3">
+                <CardOption
+                  checked={durationMode === 'CUSTOM'}
+                  label="Własny okres…"
+                  onSelect={selectCustom}
+                  name="duration"
+                  testId="assign-schedule-duration-custom"
+                />
+              </div>
             </div>
 
             {durationMode === 'CUSTOM' ? (

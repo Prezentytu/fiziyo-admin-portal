@@ -1,8 +1,8 @@
 import { differenceInCalendarDays } from 'date-fns';
 import { polishPlural } from '@/utils/polishPlural';
 
-/** Gotowe długości planu w kafelkach kreatora (tygodnie). */
-export const PLAN_DURATION_PRESET_WEEKS = [1, 2, 4, 6, 8, 12] as const;
+/** Gotowe długości planu w kafelkach kreatora (tygodnie). Każda inna długość to „Własny okres”. */
+export const PLAN_DURATION_PRESET_WEEKS = [2, 4, 8] as const;
 
 /** Górna granica pola „Liczba tygodni” w opcji „Własny”. Dłuższy plan nadal ustawisz datą zakończenia. */
 export const MAX_CUSTOM_PLAN_WEEKS = 52;

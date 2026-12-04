@@ -12,9 +12,9 @@ const start = new Date(2026, 11, 7);
 
 describe('detectPlanDurationMode', () => {
   it('rozpoznaje kafelek po liczbie tygodni', () => {
-    expect(detectPlanDurationMode(start, addWeeks(start, 1))).toBe(1);
-    expect(detectPlanDurationMode(start, addWeeks(start, 6))).toBe(6);
-    expect(detectPlanDurationMode(start, addWeeks(start, 12))).toBe(12);
+    expect(detectPlanDurationMode(start, addWeeks(start, 2))).toBe(2);
+    expect(detectPlanDurationMode(start, addWeeks(start, 4))).toBe(4);
+    expect(detectPlanDurationMode(start, addWeeks(start, 8))).toBe(8);
   });
 
   it('toleruje przesunięcie o jeden dzień', () => {
@@ -24,6 +24,8 @@ describe('detectPlanDurationMode', () => {
 
   it('inna długość to opcja własna', () => {
     expect(detectPlanDurationMode(start, addWeeks(start, 3))).toBe('CUSTOM');
+    expect(detectPlanDurationMode(start, addWeeks(start, 6))).toBe('CUSTOM');
+    expect(detectPlanDurationMode(start, addWeeks(start, 12))).toBe('CUSTOM');
     expect(detectPlanDurationMode(start, addDays(start, 10))).toBe('CUSTOM');
   });
 });
