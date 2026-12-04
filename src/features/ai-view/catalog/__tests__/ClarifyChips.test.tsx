@@ -86,4 +86,28 @@ describe('ClarifyChips', () => {
       'Pacjent po pracy zmianowej\nCel ćwiczeń: siła, kontrola rotacji\nStrona ciała: lewe'
     );
   });
+
+  it('shows „Dobierz ponownie z wybranymi” when answers are picked and sends them while clearing the clarify draft block', () => {
+    let composerText = 'Uwaga własna';
+    const merge = vi.fn((updater: (current: string) => string) => {
+      composerText = updater(composerText);
+    });
+    const onSubmit = vi.fn();
+    render(
+      <ComposerDraftContext.Provider value={vi.fn()}>
+        <ComposerDraftMergeContext.Provider value={merge}>
+          <ClarifyChips hint="Zaznacz odpowiedzi" questions={QUESTIONS} testId="clarify" onSubmit={onSubmit} />
+        </ComposerDraftMergeContext.Provider>
+      </ComposerDraftContext.Provider>
+    );
+
+    expect(screen.queryByTestId('clarify-regenerate-btn')).toBeNull();
+    fireEvent.click(screen.getByTestId('clarify-1-option-0-btn'));
+    const regenerate = screen.getByTestId('clarify-regenerate-btn');
+    expect(regenerate).toHaveTextContent('Dobierz ponownie z wybranymi');
+
+    fireEvent.click(regenerate);
+    expect(onSubmit).toHaveBeenCalledWith('Strona ciała: lewe');
+    expect(composerText).toBe('Uwaga własna');
+  });
 });

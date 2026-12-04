@@ -73,7 +73,7 @@ describe('localReplyTo', () => {
       chosen: PICK_PATIENT_ANSWERED,
       reply: {
         text: 'Czy chodzi o Anna Kowalska?',
-        spec: { component: 'Clarify', options: ['Tak, Anna', 'Inny pacjent'] },
+        spec: { component: 'Clarify', options: ['Tak, to Anna', 'Inny pacjent'] },
       },
       awaitingDraft: DRAFT,
     });
@@ -277,8 +277,8 @@ describe('accountQuestionReply', () => {
       spec: {
         component: 'Clarify',
         question: 'Czy chodzi o Halina Kowalczyk (bez konta)?',
-        options: ['Tak, Halina', 'Inny pacjent'],
-        choices: [{ label: 'Tak, Halina', patientId: 'p-halina' }, { label: 'Inny pacjent' }],
+        options: ['Tak, to Halina', 'Inny pacjent'],
+        choices: [{ label: 'Tak, to Halina', patientId: 'p-halina' }, { label: 'Inny pacjent' }],
       },
     });
   });

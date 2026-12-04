@@ -26,7 +26,7 @@ const PAIRED_AREAS: ReadonlyArray<[RegExp, string, readonly string[]]> = [
     'Która noga?',
     FEMININE_SIDES,
   ],
-  [/\brek(?:a|i|e|ami)\b|dlon/, 'Która ręka?', FEMININE_SIDES],
+  [/\brek(?:a|i|e|ami)\b|\bdlon(?:i|ia|ie|iu|ach)?\b/, 'Która ręka?', FEMININE_SIDES],
 ];
 const UNPAIRED_AREA = /kregoslup|ledzw|szyj|kark|plec|brzuch|\bcore\b|tulow|miednic|piersiow|posladk|postaw|oddech/;
 
@@ -162,10 +162,18 @@ function readRequest(raw: string, knownFacts?: readonly string[]): ReadRequest {
   return { text, answered };
 }
 
+const INSTRUMENTAL_HAND_PHRASE = /(?:^|\s)(?:z|na|pod)\s+(?:dlon(?:i|ie|ia|mi|ach)?|rek(?:a|oma))\b/g;
+const EXPLICIT_HAND_COMPLAINT = /(?:bol|uraz|zlaman|skrec|dretw|operac|przeciazen).{0,20}(?:dlon|rek)/;
+
 function sideQuestion(text: string): ClarifyQuestion | undefined {
   if (SIDE.test(text)) return undefined;
-  const paired = PAIRED_AREAS.find(([area]) => area.test(text));
-  return paired ? { label: paired[1], topic: SIDE_TOPIC, options: paired[2] } : undefined;
+  const cleaned = text.replace(INSTRUMENTAL_HAND_PHRASE, ' ');
+  const paired = PAIRED_AREAS.find(([area]) => area.test(cleaned));
+  if (!paired) return undefined;
+  if (paired[1] === 'Która ręka?' && UNPAIRED_AREA.test(text) && !EXPLICIT_HAND_COMPLAINT.test(text)) {
+    return undefined;
+  }
+  return { label: paired[1], topic: SIDE_TOPIC, options: paired[2] };
 }
 
 function pick(request: ReadRequest, candidates: ReadonlyArray<ClarifyQuestion | false | undefined>): ClarifyQuestion[] {

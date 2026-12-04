@@ -201,12 +201,18 @@ export function patientLabel(patient: MatchablePatient, patients: readonly Match
 export function patientConfirmLabel(patient: MatchablePatient, patients: readonly MatchablePatient[]): string {
   const namesakes = namesakesOf(patient, patients);
   const own = describeChoices(namesakes)[namesakes.findIndex((candidate) => candidate.id === patient.id)];
+  const primaryDetails = [contextDetail, accountLabel, phoneDetail]
+    .flatMap((detail) => detail(patient) ?? [])
+    .slice(0, MAX_DETAILS);
+  const fallbackEmail = emailDetail(patient);
   const details =
     namesakes.length > 1
       ? [...own.details, ...(own.number ? [`${own.number}`] : [])]
-      : [contextDetail, emailDetail, accountLabel, phoneDetail]
-          .flatMap((detail) => detail(patient) ?? [])
-          .slice(0, MAX_DETAILS);
+      : primaryDetails.length > 0
+        ? primaryDetails
+        : fallbackEmail
+          ? [fallbackEmail]
+          : [];
   return details.length > 0 ? `${patient.name} (${details.join(' · ')})` : patient.name;
 }
 

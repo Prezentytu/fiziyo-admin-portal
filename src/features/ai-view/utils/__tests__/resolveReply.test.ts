@@ -428,8 +428,8 @@ describe('guardCardPatient', () => {
     ).toEqual({
       component: 'Clarify',
       question: 'Czy chodzi o E2E Pacjent?',
-      options: ['Tak, E2E', 'Inny pacjent'],
-      choices: [{ label: 'Tak, E2E', patientId: 'p-e2e' }, { label: 'Inny pacjent' }],
+      options: ['Tak, to E2E', 'Inny pacjent'],
+      choices: [{ label: 'Tak, to E2E', patientId: 'p-e2e' }, { label: 'Inny pacjent' }],
     });
     const peek = { component: 'PatientPeek' as const, patientId: 'p-e2e' };
     expect(guardCardPatient(peek, 'co u E2E Pacjent?', context, undefined)).toBe(peek);
@@ -450,8 +450,8 @@ describe('guardCardPatient', () => {
     const question = {
       component: 'Clarify',
       question: 'Czy chodzi o Tomasz Nowak (Ból kolana)?',
-      options: ['Tak, Tomasz', 'Inny pacjent'],
-      choices: [{ label: 'Tak, Tomasz', patientId: 'p-tomasz' }, { label: 'Inny pacjent' }],
+      options: ['Tak, to Tomasz', 'Inny pacjent'],
+      choices: [{ label: 'Tak, to Tomasz', patientId: 'p-tomasz' }, { label: 'Inny pacjent' }],
     };
 
     it('asks before a model card is bound to that patient, whatever the card', () => {

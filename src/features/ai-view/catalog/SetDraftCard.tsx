@@ -46,7 +46,7 @@ import {
 import { draftClarifyQuestions } from '../utils/clarifyQuestions';
 import { canRestoreDraft, RESTORE_DRAFT_LABEL, restoredDraftSpec, SUPERSEDED } from '../utils/draftVersions';
 import { searchExercises } from '../utils/exerciseLookup';
-import { rhythmOfFrequency } from '../utils/schedulePlan';
+import { rhythmOfFrequency, describePlan, proposedPlan, requestedSchedule } from '../utils/schedulePlan';
 import { seedDraftItems } from '../utils/seedDraft';
 import {
   draftItemFromAssignmentMapping,
@@ -422,6 +422,7 @@ export function SetDraftCard({ spec, testId, messageId, chosen, request }: CardP
     patients,
     organizationSets,
     setsReady,
+    sendMessage,
     appendExchange,
     markChosen,
     openCreateSet,
@@ -598,6 +599,8 @@ export function SetDraftCard({ spec, testId, messageId, chosen, request }: CardP
     items: draftItems,
   };
   const minutes = draftMinutes(draftItems);
+  const baseSchedulePlan = proposedPlan(draft.rhythm);
+  const previewSchedulePlan = (request ? requestedSchedule([request], baseSchedulePlan)?.plan : undefined) ?? baseSchedulePlan;
   const description = proposeDraftDescription({ topic: spec.note, avoid: patientNames });
   const versionPending = !detailsReady;
   const minutesUnknown = versionPending && draftItems.some(isAlternating);
@@ -861,12 +864,24 @@ export function SetDraftCard({ spec, testId, messageId, chosen, request }: CardP
         </div>
       )}
 
+      {patient && items.length > 0 && (
+        <div
+          className="rounded-lg border border-separator bg-surface-secondary/50 px-3 py-2 text-[13px] text-label-secondary"
+          data-testid={`${testId}-preliminary-schedule`}
+        >
+          Wstępny harmonogram:{' '}
+          <strong className="font-medium text-foreground">{describePlan(previewSchedulePlan)}</strong> (ustawisz w
+          kolejnym kroku)
+        </div>
+      )}
+
       {/* Zestaw z opisu (bez istniejącego zestawu/planu): pytania, które pomagają dobrać ćwiczenia trafniej. */}
       {!set && !baseSet && !spec.baseSetId && !spec.replacesAssignmentId && !locked && spec.note && (
         <ClarifyChips
           hint="Zaznacz odpowiedzi, trafią gotowe do wiadomości, a lepiej dobiorę ćwiczenia."
           questions={draftClarifyQuestions({ request, note: spec.note, knownFacts: spec.knownFacts })}
           testId={`${testId}-clarify`}
+          onSubmit={(composed) => sendMessage?.(composed)}
         />
       )}
       <ChatPhonePreviewDialog

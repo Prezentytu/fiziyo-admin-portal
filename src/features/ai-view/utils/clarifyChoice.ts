@@ -74,11 +74,11 @@ export function labelPatientChoices(spec: ClarifySpec, patients: readonly Matcha
 export const OTHER_PATIENT_OPTION = 'Inny pacjent';
 
 /**
- * „Czy chodzi o Tomasz Nowak (Ból kolana)?” with „Tak, Tomasz” and „Inny pacjent”: asked when a patient
+ * „Czy chodzi o Tomasz Nowak (Ból kolana)?” with „Tak, to Tomasz” and „Inny pacjent”: asked when a patient
  * was named by one word only (owner's decision 18.11: ask, then go on with the therapist's permission).
  */
 export function confirmPatientSpec(patient: MatchablePatient, patients: readonly MatchablePatient[]): ClarifySpec {
-  const yes = `Tak, ${patient.name.trim().split(/\s+/)[0]}`;
+  const yes = `Tak, to ${patient.name.trim().split(/\s+/)[0]}`;
   return {
     component: 'Clarify',
     question: `Czy chodzi o ${patientConfirmLabel(patient, patients)}?`,
@@ -119,5 +119,5 @@ export function confirmAnswer(
   const rest = words.filter((word) => !nameWords.has(word));
   const saysYes = rest.some((word) => YES_WORDS.has(word));
   if (!saysYes && nameWords.size === 0) return null;
-  return rest.every((word) => YES_WORDS.has(word)) ? 'yes' : null;
+  return rest.every((word) => YES_WORDS.has(word) || (saysYes && word === 'to')) ? 'yes' : null;
 }

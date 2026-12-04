@@ -456,8 +456,8 @@ describe('useChatThread', () => {
     const confirmQuestion = {
       component: 'Clarify',
       question: 'Czy chodzi o Tomasz Nowak (Ból kolana)?',
-      options: ['Tak, Tomasz', 'Inny pacjent'],
-      choices: [{ label: 'Tak, Tomasz', patientId: 'p-tomasz' }, { label: 'Inny pacjent' }],
+      options: ['Tak, to Tomasz', 'Inny pacjent'],
+      choices: [{ label: 'Tak, to Tomasz', patientId: 'p-tomasz' }, { label: 'Inny pacjent' }],
     };
     const modelReply = { sessionId: 'session-a', text: 'Zestaw dla Tomasz Nowak.', spec: modelDraft, creditsUsed: 1 };
 
@@ -468,7 +468,7 @@ describe('useChatThread', () => {
       await act(() => result.current.send('zestaw na kolano dla Tomasza'));
       expect(result.current.messages.at(-1)).toMatchObject({ text: confirmQuestion.question, spec: confirmQuestion });
 
-      await act(() => result.current.choosePatient('p-tomasz', 'Tak, Tomasz'));
+      await act(() => result.current.choosePatient('p-tomasz', 'Tak, to Tomasz'));
       expect(dispatchMock).toHaveBeenCalledTimes(1);
       expect(result.current.messages.at(-1)).toMatchObject({ text: 'Zestaw dla Tomasz Nowak.', spec: modelDraft });
 
@@ -505,7 +505,7 @@ describe('useChatThread', () => {
       await act(() => result.current.send('tak'));
 
       expect(dispatchMock).toHaveBeenCalledTimes(1);
-      expect(result.current.messages.at(-3)).toMatchObject({ spec: { component: 'Clarify' }, chosen: 'Tak, Tomasz' });
+      expect(result.current.messages.at(-3)).toMatchObject({ spec: { component: 'Clarify' }, chosen: 'Tak, to Tomasz' });
       expect(result.current.messages.at(-1)).toMatchObject({ source: 'local', creditsUsed: 0, spec: modelDraft });
     });
 
@@ -595,7 +595,7 @@ describe('useChatThread', () => {
         text: 'Czy chodzi o Halina Kowalczyk (bez konta)?',
         spec: { component: 'Clarify' },
       });
-      await act(() => result.current.choosePatient('p-halina', 'Tak, Halina'));
+      await act(() => result.current.choosePatient('p-halina', 'Tak, to Halina'));
 
       expect(dispatchMock).not.toHaveBeenCalled();
       expect(result.current.messages.at(-1)).toMatchObject({ source: 'local', creditsUsed: 0 });
