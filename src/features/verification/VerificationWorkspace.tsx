@@ -263,7 +263,7 @@ export function VerificationWorkspace({
 }: VerificationWorkspaceProps) {
   const router = useRouter();
   const { user } = useUser();
-  const { canReviewExercises } = useSystemRole();
+  const { canReviewExercises, canVerifyCatalog } = useSystemRole();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [isNotesPanelOpen, setIsNotesPanelOpen] = useState(false);
 
@@ -1139,7 +1139,8 @@ export function VerificationWorkspace({
   const reviewLog = reviewLogData?.exerciseReviewNotes ?? [];
   const hasAuthorNotes =
     unsentAuthorNotes(reviewLog).length > 0 || Boolean(reviewLogAccessData?.exerciseReviewLogAccess.canSendToAuthor);
-  const showNotesPanel = canReviewExercises || isOrganization;
+  // Weryfikator puli demo pisze uwagi przy swoich ćwiczeniach; pól zespołu (pochodzenie, audyt) nie widzi.
+  const showNotesPanel = canVerifyCatalog || isOrganization;
   /** Docked notes panel takes ~370 px on the right, so material stacks above the stage instead of beside it. */
   const isNotesPanelDocked = showNotesPanel && isNotesPanelOpen;
   const secondary: FloatingBarAction[] = [];
@@ -1160,7 +1161,7 @@ export function VerificationWorkspace({
       disabledHint: sendBackBlockedHint,
     });
   }
-  if (!isOrganization && canReviewExercises) {
+  if (!isOrganization && canVerifyCatalog) {
     secondary.push({
       label: 'Do poprawek wewnętrznych',
       testId: 'verification-bar-internal-fixes-btn',

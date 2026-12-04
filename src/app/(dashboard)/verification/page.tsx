@@ -254,7 +254,7 @@ interface ImportToReviewResult {
 
 export default function VerificationPage() {
   const { user: clerkUser } = useUser();
-  const { canReviewExercises, isLoading: roleLoading } = useSystemRole();
+  const { canReviewExercises, canVerifyCatalog, isLoading: roleLoading } = useSystemRole();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -353,7 +353,7 @@ export default function VerificationPage() {
     data: statsData,
     loading: statsLoading,
     refetch: refetchStats,
-  } = useQuery<GetVerificationStatsResponse>(GET_VERIFICATION_STATS_QUERY, { skip: !canReviewExercises });
+  } = useQuery<GetVerificationStatsResponse>(GET_VERIFICATION_STATS_QUERY, { skip: !canVerifyCatalog });
 
   const queueVariables = useMemo<GetVerificationQueuePageVariables>(
     () => ({
@@ -374,7 +374,7 @@ export default function VerificationPage() {
     refetch: refetchQueue,
   } = useQuery<GetVerificationQueuePageResponse, GetVerificationQueuePageVariables>(GET_VERIFICATION_QUEUE_PAGE_QUERY, {
     variables: queueVariables,
-    skip: !canReviewExercises,
+    skip: !canVerifyCatalog,
     fetchPolicy: 'cache-and-network',
   });
 
@@ -464,7 +464,8 @@ export default function VerificationPage() {
     UNPUBLISH_EXERCISE_MUTATION
   );
   const [archiving, setArchiving] = useState(false);
-  const canArchive = activeFilter === 'published';
+  // Wycofanie z katalogu zostaje przy zespole FiziYo; weryfikator puli demo tylko sprawdza i zatwierdza.
+  const canArchive = canReviewExercises && activeFilter === 'published';
   // „Zgłoszone” to kolejka backendu jak inne (A1), więc i tu ćwiczenia można brać do siebie.
   const canSelect = true;
   const [assignExercises, { loading: assigning }] = useMutation<AssignExercisesForReviewResponse>(
@@ -610,8 +611,8 @@ export default function VerificationPage() {
     }
   };
 
-  // Access denied for non-content managers
-  if (!roleLoading && !canReviewExercises) {
+  // Access denied for anyone who verifies nothing in the catalog
+  if (!roleLoading && !canVerifyCatalog) {
     return (
       <div className="flex h-full items-center justify-center">
         <EmptyState
@@ -635,6 +636,20 @@ export default function VerificationPage() {
 
   // CLEAN VIEW: No tasks to verify - show simplified intro screen
   if (!statsLoading && !hasTasks) {
+    // Skanowanie i import repozytorium to narzędzia zespołu; weryfikator puli demo widzi pusty stan.
+    if (!canReviewExercises) {
+      return (
+        <div className="space-y-6">
+          <VerificationScopeTabs />
+          <EmptyState
+            icon={ShieldCheck}
+            title="Pula demo nie ma nic do sprawdzenia"
+            description="Gdy zespół FiziYo doda ćwiczenia do puli demo, pojawią się tutaj."
+          />
+          <ReviewerAchievements showOnlyIfHasHistory />
+        </div>
+      );
+    }
     return (
       <div className="space-y-6">
         <VerificationScopeTabs />
@@ -833,7 +848,7 @@ export default function VerificationPage() {
               key={exercise.id}
               exercise={exercise}
               showStatus={activeFilter === 'reported'}
-              onUnpublish={activeFilter === 'published' ? handleUnpublish : undefined}
+              onUnpublish={canArchive ? handleUnpublish : undefined}
               isUnpublishing={unpublishing}
               selectable={canSelect}
               selected={selection.isSelected(exercise.id)}
@@ -849,7 +864,7 @@ export default function VerificationPage() {
             <VerificationTaskRow
               key={exercise.id}
               exercise={exercise}
-              onUnpublish={activeFilter === 'published' ? handleUnpublish : undefined}
+              onUnpublish={canArchive ? handleUnpublish : undefined}
               isUnpublishing={unpublishing}
               selectable={canSelect}
               selected={selection.isSelected(exercise.id)}

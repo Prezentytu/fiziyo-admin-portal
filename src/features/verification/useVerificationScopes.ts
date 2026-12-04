@@ -23,12 +23,16 @@ import type {
 export function useVerificationScopes(): VerificationScope[] {
   const { currentOrganization } = useOrganization();
   const { canManageOrganization } = useRoleAccess();
-  const { canReviewExercises, isSiteSuperAdmin } = useSystemRole();
+  const { canReviewExercises, isSiteSuperAdmin, isDemoReviewer } = useSystemRole();
   const organizationName = currentOrganization?.organizationName;
 
   return useMemo(
-    () => getVerificationScopes({ canManageOrganization, canReviewExercises, isSiteSuperAdmin }, organizationName),
-    [canManageOrganization, canReviewExercises, isSiteSuperAdmin, organizationName]
+    () =>
+      getVerificationScopes(
+        { canManageOrganization, canReviewExercises, isSiteSuperAdmin, isDemoReviewer },
+        organizationName
+      ),
+    [canManageOrganization, canReviewExercises, isSiteSuperAdmin, isDemoReviewer, organizationName]
   );
 }
 

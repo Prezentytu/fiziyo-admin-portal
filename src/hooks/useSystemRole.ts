@@ -5,7 +5,12 @@ import { useUser } from '@clerk/nextjs';
 import { useQuery } from '@apollo/client/react';
 import { GET_USER_BY_CLERK_ID_QUERY } from '@/graphql/queries/users.queries';
 import type { UserByClerkIdResponse } from '@/types/apollo';
-import { canReviewExercises as canReview, normalizeSystemRole, type SystemRole } from '@/lib/auth/systemRole';
+import {
+  canReviewExercises as canReview,
+  canVerifyCatalog as canVerify,
+  normalizeSystemRole,
+  type SystemRole,
+} from '@/lib/auth/systemRole';
 
 // ========================================
 // Types
@@ -28,6 +33,10 @@ export interface SystemRoleResult {
   isContentManager: boolean;
   /** Whether the user can review/verify exercises (ContentManager or SiteSuperAdmin) */
   canReviewExercises: boolean;
+  /** Whether the user is the demo pool reviewer (verifies only demo pool exercises) */
+  isDemoReviewer: boolean;
+  /** Whether the user opens the catalog verification queue: the team or the demo pool reviewer */
+  canVerifyCatalog: boolean;
   /** Whether the user can manage global tags (ContentManager or SiteSuperAdmin) */
   canManageGlobalTags: boolean;
   /** Whether the data is still loading */
@@ -79,6 +88,8 @@ export function useSystemRole(): SystemRoleResult {
     // - SiteSuperAdmin has all permissions
     // - ContentManager has ReviewExercises and ManageGlobalTags
     const canReviewExercises = canReview(systemRole);
+    const isDemoReviewer = systemRole === 'DemoReviewer';
+    const canVerifyCatalog = canVerify(systemRole);
     const canManageGlobalTags = isSiteSuperAdmin || isContentManager;
 
     return {
@@ -87,6 +98,8 @@ export function useSystemRole(): SystemRoleResult {
       isSiteAdmin,
       isContentManager,
       canReviewExercises,
+      isDemoReviewer,
+      canVerifyCatalog,
       canManageGlobalTags,
       isLoading,
     };
