@@ -1,9 +1,5 @@
 import { z } from 'zod';
-import {
-  EXERCISE_FIELD_METADATA,
-  type ExerciseFieldKey,
-  type ExerciseFieldMetadata,
-} from './displayRegistry';
+import { EXERCISE_FIELD_METADATA, type ExerciseFieldKey, type ExerciseFieldMetadata } from './displayRegistry';
 
 /**
  * Single source of truth for exercise field editing semantics.
@@ -45,6 +41,8 @@ export interface ExerciseFieldEditConfig {
   min?: number;
   max?: number;
   step?: number;
+  /** Krok przycisków „−” / „+”, gdy inny niż `step` (przerwa między seriami co 5 s, wpisać można dowolną liczbę). */
+  buttonStep?: number;
   /** Liczba całkowita (np. sekundy, które backend przyjmuje tylko w całości). */
   integer?: boolean;
   /** Podpowiedź pustego pola, gdy pustka ma znaczenie (np. „Auto”). */
@@ -107,12 +105,7 @@ export const DIFFICULTY_OPTIONS: readonly ExerciseFieldOption[] = [
 ] as const;
 
 /** Presety oporu (guma); dopuszczalny własny wpis, np. kolor gumy. */
-export const RESISTANCE_SUGGESTIONS: readonly string[] = [
-  'Lekki',
-  'Średni',
-  'Mocny',
-  'Bardzo mocny',
-] as const;
+export const RESISTANCE_SUGGESTIONS: readonly string[] = ['Lekki', 'Średni', 'Mocny', 'Bardzo mocny'] as const;
 
 /** Presety sprzętu; dopuszczalny własny wpis. */
 export const EQUIPMENT_SUGGESTIONS: readonly string[] = [
@@ -130,18 +123,11 @@ export const EQUIPMENT_SUGGESTIONS: readonly string[] = [
 /** Max length of resistance / equipment text (backend ExerciseEquipmentFields.MaxLength). */
 export const RESISTANCE_EQUIPMENT_MAX_LENGTH = 100;
 
-export const SIDE_VALUES = SIDE_OPTIONS.map((option) => option.value) as [
-  string,
-  ...string[],
-];
+export const SIDE_VALUES = SIDE_OPTIONS.map((option) => option.value) as [string, ...string[]];
 
-export const DIFFICULTY_VALUES = DIFFICULTY_OPTIONS.map((option) => option.value) as [
-  string,
-  ...string[],
-];
+export const DIFFICULTY_VALUES = DIFFICULTY_OPTIONS.map((option) => option.value) as [string, ...string[]];
 
-const optionalNullableNumber = (min: number, max: number) =>
-  z.number().min(min).max(max).optional().nullable();
+const optionalNullableNumber = (min: number, max: number) => z.number().min(min).max(max).optional().nullable();
 
 const optionalText = (max: number) => z.string().max(max).optional().nullable();
 
@@ -198,6 +184,7 @@ export const EXERCISE_FIELD_EDIT_CONFIG: Record<ExerciseFieldKey, ExerciseFieldE
     suffix: 's',
     min: 0,
     max: 300,
+    buttonStep: 5,
     rule: optionalNullableNumber(0, 300),
     testIdSuffix: 'restSets-input',
   },
@@ -464,11 +451,7 @@ export function getMappingEditableCardFields(): Array<
   const fromContract = getFieldsForSurface('mapping').map((config) =>
     config.key === 'load' ? ('loadKg' as const) : (config.key as 'sets')
   );
-  return [
-    ...fromContract,
-    'customName',
-    'customDescription',
-  ] as Array<
+  return [...fromContract, 'customName', 'customDescription'] as Array<
     | 'sets'
     | 'reps'
     | 'duration'
@@ -498,9 +481,7 @@ export function getMappingEditableCardFields(): Array<
  * mapping / patientPlan / patientOverride: empty — all personalizable fields are editable
  * (mapping via overridesJson, SPEC-023).
  */
-export function getInheritedFieldKeys(
-  surface: ExerciseFieldSurface = 'mapping'
-): ExerciseFieldKey[] {
+export function getInheritedFieldKeys(surface: ExerciseFieldSurface = 'mapping'): ExerciseFieldKey[] {
   if (surface === 'patientPlan' || surface === 'patientOverride' || surface === 'mapping') {
     return [];
   }
@@ -509,9 +490,7 @@ export function getInheritedFieldKeys(
 
 /** @deprecated Prefer getInheritedFieldKeys('mapping'). Alias kept for additive-first. */
 export function getMappingInheritedFieldKeys(): ExerciseFieldKey[] {
-  return getInheritedFieldKeys('mapping').filter(
-    (key) => EXERCISE_FIELD_EDIT_CONFIG[key].mappingMode === 'inherited'
-  );
+  return getInheritedFieldKeys('mapping').filter((key) => EXERCISE_FIELD_EDIT_CONFIG[key].mappingMode === 'inherited');
 }
 
 export function getFieldsForSurface(surface: ExerciseFieldSurface): ExerciseFieldEditConfig[] {
@@ -705,17 +684,10 @@ export function getParameterSections(
     .filter((section) => section.fields.length > 0);
 }
 
-export function getParameterEditorFields(
-  variant: 'full' | 'create' = 'full'
-): ExerciseFieldEditConfig[] {
-  const keys =
-    variant === 'create'
-      ? PARAMETER_EDITOR_FIELD_KEYS
-      : PARAMETER_EDITOR_FIELD_KEYS;
+export function getParameterEditorFields(variant: 'full' | 'create' = 'full'): ExerciseFieldEditConfig[] {
+  const keys = variant === 'create' ? PARAMETER_EDITOR_FIELD_KEYS : PARAMETER_EDITOR_FIELD_KEYS;
 
-  return keys
-    .map((key) => EXERCISE_FIELD_EDIT_CONFIG[key])
-    .filter((config) => config.surfaces.includes('template'));
+  return keys.map((key) => EXERCISE_FIELD_EDIT_CONFIG[key]).filter((config) => config.surfaces.includes('template'));
 }
 
 export function buildParamTestId(fieldKey: ExerciseFieldKey, kind: 'input' | 'select' | 'info' = 'input'): string {
