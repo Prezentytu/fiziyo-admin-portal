@@ -29,10 +29,6 @@ function formatPrice(price: number | null): string {
   return `${price.toLocaleString('pl-PL', { maximumFractionDigits: 2 })} zł brutto miesięcznie`;
 }
 
-/**
- * Co karta Finansów mówi gabinetowi. Bez planu (null albo API bez zapytania) zostaje widok okresu bezpłatnego
- * bez kwot; kwota pojawia się dopiero, gdy zespół FiziYo ustawi gabinetowi plan.
- */
 const KNOWN_STATUSES = new Set(['trial', 'active', 'cancelled']);
 
 /** Plan, który panel umie pokazać; nieznany status traktujemy jak brak planu, żeby nie pokazać kwoty przez pomyłkę. */
@@ -48,6 +44,10 @@ export function billingPlanBadge(rawPlan: OrganizationBillingPlan | null): { lab
   return { label: plan.tierName.charAt(0).toUpperCase() + plan.tierName.slice(1), hasPlan: true };
 }
 
+/**
+ * Co karta Finansów mówi gabinetowi. Bez planu (null albo API bez zapytania) zostaje widok okresu bezpłatnego
+ * bez kwot; kwota pojawia się dopiero, gdy zespół FiziYo ustawi gabinetowi plan.
+ */
 export function billingPlanView(
   rawPlan: OrganizationBillingPlan | null,
   activePatientsFallback: number
