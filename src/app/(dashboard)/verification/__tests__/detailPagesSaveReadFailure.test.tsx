@@ -42,7 +42,7 @@ vi.mock('@/contexts/OrganizationContext', () => ({
   useOrganization: () => ({ currentOrganization: { organizationId: 'org-1' } }),
 }));
 vi.mock('@/hooks/useSystemRole', () => ({
-  useSystemRole: () => ({ canReviewExercises: true, isSiteSuperAdmin: true, isLoading: false }),
+  useSystemRole: () => ({ canReviewExercises: true, canVerifyCatalog: true, isSiteSuperAdmin: true, isLoading: false }),
 }));
 vi.mock('@/hooks/useRoleAccess', () => ({
   useRoleAccess: () => ({ canManageOrganization: true, isLoading: false }),
