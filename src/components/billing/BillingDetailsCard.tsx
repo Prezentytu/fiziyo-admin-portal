@@ -36,15 +36,16 @@ export function BillingDetailsCard({ organizationId, className }: Readonly<Billi
     skip: !organizationId,
   });
 
-  const { data: billingData, loading: billingLoading, refetch: refetchBillingDetails } = useQuery<GetBillingDetailsResponse>(
-    GET_BILLING_DETAILS_QUERY,
-    {
-      variables: { organizationId: organizationId || '' },
-      skip: !organizationId || !isBillingDetailsApiEnabled,
-      errorPolicy: 'ignore', // zmiana na ignore, zeby brak pola na backendzie nie wysypywal UI
-      fetchPolicy: 'cache-and-network',
-    }
-  );
+  const {
+    data: billingData,
+    loading: billingLoading,
+    refetch: refetchBillingDetails,
+  } = useQuery<GetBillingDetailsResponse>(GET_BILLING_DETAILS_QUERY, {
+    variables: { organizationId: organizationId || '' },
+    skip: !organizationId || !isBillingDetailsApiEnabled,
+    errorPolicy: 'ignore', // zmiana na ignore, zeby brak pola na backendzie nie wysypywal UI
+    fetchPolicy: 'cache-and-network',
+  });
 
   const organization = (data as OrganizationByIdResponse)?.organizationById;
   const billingDetails = billingData?.billingDetails;
@@ -121,9 +122,13 @@ export function BillingDetailsCard({ organizationId, className }: Readonly<Billi
               </Avatar>
 
               <div>
-                <p className="text-sm font-semibold text-foreground">{billingDetails?.companyName || organization.name}</p>
+                <p className="text-sm font-semibold text-foreground">
+                  {billingDetails?.companyName || organization.name}
+                </p>
                 <p className="text-xs text-muted-foreground tabular-nums">
-                  {completeBillingDetails ? `NIP: ${formatNip(completeBillingDetails.nip)}` : organization.contactEmail || 'Brak danych rozliczeniowych'}
+                  {completeBillingDetails
+                    ? `NIP: ${formatNip(completeBillingDetails.nip)}`
+                    : organization.contactEmail || 'Brak danych rozliczeniowych'}
                 </p>
               </div>
             </div>

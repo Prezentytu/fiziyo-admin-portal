@@ -15,7 +15,8 @@ import {
 } from '@/graphql/mutations/exercises.mutations';
 import { formatPatientPhone, patientCreateRefetchQueries } from '@/features/patients/utils/shadowPatient';
 import { CREATE_SHADOW_PATIENT_MUTATION } from '@/graphql/mutations/users.mutations';
-import { GET_CURRENT_BILLING_STATUS_QUERY } from '@/graphql/queries/billing.queries';
+import { billingRefetchQueries } from '@/components/billing/utils/billingRefetch';
+import { useRoleAccess } from '@/hooks/useRoleAccess';
 import { GET_AVAILABLE_EXERCISES_PICKER_QUERY } from '@/graphql/queries/exercises.queries';
 import { fetchWholeLibrary } from '@/lib/graphql/wholeLibrary';
 import { GET_ORGANIZATION_EXERCISE_SETS_QUERY } from '@/graphql/queries/exerciseSets.queries';
@@ -106,6 +107,7 @@ export function useSendPlan() {
   const [updateAssignment] = useMutation(UPDATE_EXERCISE_SET_ASSIGNMENT_MUTATION);
   const apolloClient = useApolloClient();
   const markWarmup = useMarkWarmupPositions();
+  const { canViewBilling } = useRoleAccess();
 
   const { run: send, pending: sending } = useSingleFlight(
     async (
@@ -141,11 +143,9 @@ export function useSendPlan() {
             variables: { organizationId },
             fetchPolicy: 'network-only',
           }),
-          apolloClient.query({
-            query: GET_CURRENT_BILLING_STATUS_QUERY,
-            variables: { organizationId },
-            fetchPolicy: 'network-only',
-          }),
+          ...billingRefetchQueries(canViewBilling, organizationId).map((billing) =>
+            apolloClient.query({ ...billing, fetchPolicy: 'network-only' })
+          ),
           apolloClient.query({
             query: GET_PATIENT_ASSIGNMENTS_BY_USER_QUERY,
             variables: { userId: patientId },

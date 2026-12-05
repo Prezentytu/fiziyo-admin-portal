@@ -21,7 +21,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 
 import { UPDATE_EXERCISE_SET_ASSIGNMENT_MUTATION } from '@/graphql/mutations/exercises.mutations';
 import { GET_PATIENT_ASSIGNMENTS_BY_USER_QUERY } from '@/graphql/queries/patientAssignments.queries';
-import { GET_CURRENT_BILLING_STATUS_QUERY } from '@/graphql/queries/billing.queries';
+import { billingRefetchQueries } from '@/components/billing/utils/billingRefetch';
+import { useRoleAccess } from '@/hooks/useRoleAccess';
 import { getGraphQLErrorMessage } from './utils/patientConsent';
 
 interface ExtendSetDialogProps {
@@ -80,11 +81,12 @@ export function ExtendSetDialog({
   onSuccess,
 }: ExtendSetDialogProps) {
   const [durationDays, setDurationDays] = useState('30');
+  const { canViewBilling } = useRoleAccess();
 
   const [updateAssignment, { loading }] = useMutation(UPDATE_EXERCISE_SET_ASSIGNMENT_MUTATION, {
     refetchQueries: [
       // Billing status (aktywni pacjenci premium) - odświeża badge na dashboardzie
-      { query: GET_CURRENT_BILLING_STATUS_QUERY, variables: { organizationId } },
+      ...billingRefetchQueries(canViewBilling, organizationId),
       {
         query: GET_PATIENT_ASSIGNMENTS_BY_USER_QUERY,
         variables: { userId: patient.id },

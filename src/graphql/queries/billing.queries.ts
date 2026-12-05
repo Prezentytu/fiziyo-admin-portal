@@ -34,6 +34,27 @@ export const GET_CURRENT_BILLING_STATUS_QUERY = gql`
 `;
 
 /**
+ * Plan rozliczenia gabinetu (próg, okres bezpłatny, cena). null, dopóki zespół FiziYo go nie ustawi.
+ * Osobne zapytanie: gdy API go nie zna, karta zostaje przy widoku okresu bezpłatnego bez kwot.
+ */
+export const GET_ORGANIZATION_BILLING_PLAN_QUERY = gql`
+  query GetOrganizationBillingPlan($organizationId: String!) {
+    organizationBillingPlan(organizationId: $organizationId) {
+      organizationId
+      tierId
+      tierName
+      activePatients
+      patientLimit
+      isOverLimit
+      status
+      trialEndsAt
+      priceGross
+      priceGuaranteedUntil
+    }
+  }
+`;
+
+/**
  * Query do pobierania danych rozliczeniowych organizacji
  * (NIP, adres, IBAN, email do faktur)
  */

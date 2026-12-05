@@ -6,8 +6,13 @@ import { CreditCard, Users, Calendar } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import { GET_CURRENT_BILLING_STATUS_QUERY } from '@/graphql/queries/billing.queries';
-import type { GetCurrentBillingStatusResponse } from '@/types/apollo';
+import Link from 'next/link';
+import {
+  GET_CURRENT_BILLING_STATUS_QUERY,
+  GET_ORGANIZATION_BILLING_PLAN_QUERY,
+} from '@/graphql/queries/billing.queries';
+import type { GetCurrentBillingStatusResponse, GetOrganizationBillingPlanResponse } from '@/types/apollo';
+import { billingPlanView } from './utils/billingPlanView';
 
 // ========================================
 // Types
@@ -52,7 +57,15 @@ export function BillingHeroCard({ organizationId, className }: BillingHeroCardPr
     errorPolicy: 'all',
   });
 
+  // Osobne zapytanie: błąd (np. API bez planów) nie psuje karty, zostaje widok okresu bezpłatnego.
+  const { data: planData, loading: planLoading } = useQuery<GetOrganizationBillingPlanResponse>(GET_ORGANIZATION_BILLING_PLAN_QUERY, {
+    variables: { organizationId: organizationId || '' },
+    skip: !organizationId,
+    errorPolicy: 'all',
+  });
+
   const billingStatus = data?.currentBillingStatus;
+  const plan = planData?.organizationBillingPlan ?? null;
 
   // Calculate display values
   const displayData = useMemo(() => {
@@ -61,13 +74,13 @@ export function BillingHeroCard({ organizationId, className }: BillingHeroCardPr
     const { activePatientsInMonth, currentlyActivePremium, month, year } = billingStatus;
 
     return {
-      activePatients: currentlyActivePremium ?? activePatientsInMonth,
       period: formatPolishMonthYear(month, year),
+      view: billingPlanView(plan, currentlyActivePremium ?? activePatientsInMonth),
     };
-  }, [billingStatus]);
+  }, [billingStatus, plan]);
 
-  // Loading state
-  if (loading) {
+  // Loading state: czekamy też na plan, żeby gabinet z progiem nie zobaczył na chwilę „Korzystasz bezpłatnie”
+  if (loading || planLoading) {
     return (
       <div
         className={cn(
@@ -143,10 +156,25 @@ export function BillingHeroCard({ organizationId, className }: BillingHeroCardPr
             </div>
           </div>
 
-          <p className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight" data-testid="billing-hero-free-period">
-            Korzystasz bezpłatnie
+          <p
+            className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight"
+            data-testid={displayData.view.hasPlan ? 'billing-hero-plan' : 'billing-hero-free-period'}
+          >
+            {displayData.view.headline}
           </p>
-          <p className="text-sm text-text-tertiary">O zmianach w rozliczeniu uprzedzimy Cię 14 dni wcześniej.</p>
+          <p className="text-sm text-text-tertiary">{displayData.view.detail}</p>
+          {displayData.view.overLimitMessage ? (
+            <p className="text-sm text-foreground" data-testid="billing-hero-over-limit">
+              {displayData.view.overLimitMessage}{' '}
+              <Link
+                href="/wsparcie"
+                className="font-medium text-primary underline-offset-4 hover:underline"
+                data-testid="billing-hero-over-limit-link"
+              >
+                Napisz do nas
+              </Link>
+            </p>
+          ) : null}
         </div>
 
         {/* Right side - Stats pills */}
@@ -158,12 +186,13 @@ export function BillingHeroCard({ organizationId, className }: BillingHeroCardPr
             </div>
             <div>
               <p className="text-xl font-bold text-foreground tabular-nums" data-testid="billing-hero-patients">
-                {displayData.activePatients}
+                {displayData.view.patients}
               </p>
-              <p className="text-xs text-muted-foreground">Aktywnych pacjentów</p>
+              <p className="text-xs text-muted-foreground">
+                {displayData.view.patientsLabel}
+              </p>
             </div>
           </div>
-
         </div>
       </div>
     </div>

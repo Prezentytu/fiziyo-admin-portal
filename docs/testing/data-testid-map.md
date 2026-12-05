@@ -709,18 +709,22 @@ Strony organizacji (tylko owner/admin) są w menu konta, nie w sidebarze. Menu r
 
 ### 11. Rozliczenia Pay-as-you-go (billing-)
 
-| data-testid                      | Element                                          | Plik                        |
-| -------------------------------- | ------------------------------------------------ | --------------------------- |
-| `dashboard-billing-status-bar`   | Pasek rozliczeń (Dashboard bottom)               | `BillingStatusBar.tsx`      |
-| `dashboard-billing-free-period`  | Etykieta „Okres bezpłatny” w pasku rozliczeń     | `BillingStatusBar.tsx`      |
-| `finances-billing-page`          | Strona Finanse: rozliczenie z FiziYo             | `finances/page.tsx`         |
-| `billing-hero-card`              | Status rozliczenia za bieżący miesiąc            | `BillingHeroCard.tsx`       |
-| `billing-hero-free-period`       | Komunikat „Korzystasz bezpłatnie”                | `BillingHeroCard.tsx`       |
-| `billing-hero-patients`          | Liczba aktywnych pacjentów                       | `BillingHeroCard.tsx`       |
-| `billing-therapist-table`        | Tabela terapeutów                                | `TherapistBillingTable.tsx` |
-| `billing-therapist-search-input` | Wyszukiwarka terapeutów                          | `TherapistBillingTable.tsx` |
-| `billing-therapist-row-{id}`     | Wiersz terapeuty                                 | `TherapistBillingTable.tsx` |
-| `billing-therapist-invite-btn`   | Zaproś terapeutę (pusta tabela), link do Zespołu | `TherapistBillingTable.tsx` |
+| data-testid                      | Element                                            | Plik                        |
+| -------------------------------- | -------------------------------------------------- | --------------------------- |
+| `dashboard-billing-status-bar`   | Pasek rozliczeń (Dashboard bottom)                 | `BillingStatusBar.tsx`      |
+| `dashboard-billing-free-period`  | Etykieta „Okres bezpłatny” w pasku rozliczeń       | `BillingStatusBar.tsx`      |
+| `dashboard-billing-plan`         | Próg albo „Abonament zakończony” w pasku rozliczeń | `BillingStatusBar.tsx`      |
+| `finances-billing-page`          | Strona Finanse: rozliczenie z FiziYo               | `finances/page.tsx`         |
+| `billing-hero-card`              | Status rozliczenia za bieżący miesiąc              | `BillingHeroCard.tsx`       |
+| `billing-hero-free-period`       | Komunikat „Korzystasz bezpłatnie”                  | `BillingHeroCard.tsx`       |
+| `billing-hero-plan`              | Nagłówek planu ustawionego przez FiziYo (próg)     | `BillingHeroCard.tsx`       |
+| `billing-hero-over-limit`        | Komunikat o przekroczonym limicie progu            | `BillingHeroCard.tsx`       |
+| `billing-hero-over-limit-link`   | Link „Napisz do nas” do Wsparcia                   | `BillingHeroCard.tsx`       |
+| `billing-hero-patients`          | Liczba aktywnych pacjentów                         | `BillingHeroCard.tsx`       |
+| `billing-therapist-table`        | Tabela terapeutów                                  | `TherapistBillingTable.tsx` |
+| `billing-therapist-search-input` | Wyszukiwarka terapeutów                            | `TherapistBillingTable.tsx` |
+| `billing-therapist-row-{id}`     | Wiersz terapeuty                                   | `TherapistBillingTable.tsx` |
+| `billing-therapist-invite-btn`   | Zaproś terapeutę (pusta tabela), link do Zespołu   | `TherapistBillingTable.tsx` |
 
 ### 11A. Przychody gabinetu przez Stripe (finance-/finances-), tylko przy `STRIPE_CONNECT_ROLLOUT`
 

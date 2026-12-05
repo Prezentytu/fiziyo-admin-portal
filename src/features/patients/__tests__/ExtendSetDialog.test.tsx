@@ -8,6 +8,7 @@ import { ExtendSetDialog } from '../ExtendSetDialog';
 const updateAssignmentMock = vi.fn();
 const toastError = vi.fn();
 
+vi.mock('@/hooks/useRoleAccess', () => ({ useRoleAccess: () => ({ canViewBilling: true }) }));
 vi.mock('@apollo/client/react', () => ({
   useMutation: () => [updateAssignmentMock, { loading: false }],
 }));
