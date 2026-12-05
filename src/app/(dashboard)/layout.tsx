@@ -17,6 +17,7 @@ import { TelemetryConsentPrompt } from '@/components/telemetry/TelemetryConsentP
 import { AiCreditsRequestHost } from '@/features/ai-credits/AiCreditsRequestHost';
 import { useChatMode } from '@/features/ai-view/useChatMode';
 import { ReleaseNoteBanner } from '@/features/whats-new/ReleaseNoteBanner';
+import { NewVersionBanner } from '@/features/app-version/NewVersionBanner';
 import { SupportReplyBanner } from '@/features/support/SupportReplyBanner';
 import { ReferralRequestBanner } from '@/features/referrals/ReferralRequestBanner';
 
@@ -37,6 +38,7 @@ export default function DashboardLayout({ children }: Readonly<{ children: React
 
   const content = (
     <>
+      <NewVersionBanner />
       <Suspense fallback={null}>
         <ReleaseNoteBanner />
       </Suspense>
