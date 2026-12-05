@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OrganizationBillingPlan } from '@/types/apollo';
-import { billingPlanView } from './billingPlanView';
+import { billingPlanBadge, billingPlanView } from './billingPlanView';
 
 function plan(overrides: Partial<OrganizationBillingPlan> = {}): OrganizationBillingPlan {
   return {
@@ -62,5 +62,28 @@ describe('billingPlanView', () => {
 
     expect(view.detail).toMatch(/ćwiczą dalej/);
     expect(view.overLimitMessage).toBeNull();
+  });
+});
+
+describe('unknown plan status', () => {
+  it('falls back to the free view without an amount', () => {
+    const view = billingPlanView(plan({ status: 'TRIAL' }), 4);
+
+    expect(view.headline).toBe('Korzystasz bezpłatnie');
+    expect(view.detail).not.toMatch(/zł/);
+    expect(view.patients).toBe('4');
+  });
+});
+
+describe('billingPlanBadge', () => {
+  it('shows the free period without a plan, in trial and for an unknown status', () => {
+    expect(billingPlanBadge(null)).toEqual({ label: 'Okres bezpłatny', hasPlan: false });
+    expect(billingPlanBadge(plan({ status: 'trial' }))).toEqual({ label: 'Okres bezpłatny', hasPlan: false });
+    expect(billingPlanBadge(plan({ status: 'past_due' }))).toEqual({ label: 'Okres bezpłatny', hasPlan: false });
+  });
+
+  it('names the tier of an active plan and a cancelled plan, never an amount', () => {
+    expect(billingPlanBadge(plan({ status: 'active', tierName: 'do 20 pacjentów' })).label).toBe('Do 20 pacjentów');
+    expect(billingPlanBadge(plan({ status: 'cancelled' }))).toEqual({ label: 'Abonament zakończony', hasPlan: true });
   });
 });

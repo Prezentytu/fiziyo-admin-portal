@@ -27,7 +27,26 @@ function formatPrice(price: number | null): string {
  * Co karta Finansów mówi gabinetowi. Bez planu (null albo API bez zapytania) zostaje widok okresu bezpłatnego
  * bez kwot; kwota pojawia się dopiero, gdy zespół FiziYo ustawi gabinetowi plan.
  */
-export function billingPlanView(plan: OrganizationBillingPlan | null, activePatientsFallback: number): BillingPlanView {
+const KNOWN_STATUSES = new Set(['trial', 'active', 'cancelled']);
+
+/** Plan, który panel umie pokazać; nieznany status traktujemy jak brak planu, żeby nie pokazać kwoty przez pomyłkę. */
+function knownPlan(plan: OrganizationBillingPlan | null): OrganizationBillingPlan | null {
+  return plan && KNOWN_STATUSES.has(plan.status) ? plan : null;
+}
+
+/** Krótka etykieta na pasku dashboardu: ta sama decyzja co karta Finansów, bez kwoty. */
+export function billingPlanBadge(rawPlan: OrganizationBillingPlan | null): { label: string; hasPlan: boolean } {
+  const plan = knownPlan(rawPlan);
+  if (!plan || plan.status === 'trial') return { label: 'Okres bezpłatny', hasPlan: false };
+  if (plan.status === 'cancelled') return { label: 'Abonament zakończony', hasPlan: true };
+  return { label: plan.tierName.charAt(0).toUpperCase() + plan.tierName.slice(1), hasPlan: true };
+}
+
+export function billingPlanView(
+  rawPlan: OrganizationBillingPlan | null,
+  activePatientsFallback: number
+): BillingPlanView {
+  const plan = knownPlan(rawPlan);
   if (!plan) {
     return {
       headline: 'Korzystasz bezpłatnie',

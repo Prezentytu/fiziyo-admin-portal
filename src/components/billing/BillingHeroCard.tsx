@@ -58,7 +58,7 @@ export function BillingHeroCard({ organizationId, className }: BillingHeroCardPr
   });
 
   // Osobne zapytanie: błąd (np. API bez planów) nie psuje karty, zostaje widok okresu bezpłatnego.
-  const { data: planData } = useQuery<GetOrganizationBillingPlanResponse>(GET_ORGANIZATION_BILLING_PLAN_QUERY, {
+  const { data: planData, loading: planLoading } = useQuery<GetOrganizationBillingPlanResponse>(GET_ORGANIZATION_BILLING_PLAN_QUERY, {
     variables: { organizationId: organizationId || '' },
     skip: !organizationId,
     errorPolicy: 'all',
@@ -79,8 +79,8 @@ export function BillingHeroCard({ organizationId, className }: BillingHeroCardPr
     };
   }, [billingStatus, plan]);
 
-  // Loading state
-  if (loading) {
+  // Loading state: czekamy też na plan, żeby gabinet z progiem nie zobaczył na chwilę „Korzystasz bezpłatnie”
+  if (loading || planLoading) {
     return (
       <div
         className={cn(
@@ -189,7 +189,7 @@ export function BillingHeroCard({ organizationId, className }: BillingHeroCardPr
                 {displayData.view.patients}
               </p>
               <p className="text-xs text-muted-foreground">
-                {plan?.patientLimit ? 'Pacjenci w planie / limit progu' : 'Aktywnych pacjentów'}
+                {plan && plan.patientLimit !== null ? 'Pacjenci w planie / limit progu' : 'Aktywnych pacjentów'}
               </p>
             </div>
           </div>

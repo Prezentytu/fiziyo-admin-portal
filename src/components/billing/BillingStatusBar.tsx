@@ -5,8 +5,9 @@ import Link from 'next/link';
 import { Wallet, ChevronRight, Sparkles } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import { GET_CURRENT_BILLING_STATUS_QUERY } from '@/graphql/queries/billing.queries';
-import type { GetCurrentBillingStatusResponse } from '@/types/apollo';
+import { GET_CURRENT_BILLING_STATUS_QUERY, GET_ORGANIZATION_BILLING_PLAN_QUERY } from '@/graphql/queries/billing.queries';
+import type { GetCurrentBillingStatusResponse, GetOrganizationBillingPlanResponse } from '@/types/apollo';
+import { billingPlanBadge } from './utils/billingPlanView';
 
 // ========================================
 // Types
@@ -32,10 +33,21 @@ export function BillingStatusBar({ organizationId, className }: Readonly<Billing
     errorPolicy: 'all',
   });
 
+  // Osobne zapytanie jak w karcie Finansów: błąd albo brak planu zostawia „Okres bezpłatny”.
+  const { data: planData, loading: planLoading } = useQuery<GetOrganizationBillingPlanResponse>(
+    GET_ORGANIZATION_BILLING_PLAN_QUERY,
+    {
+      variables: { organizationId },
+      skip: !organizationId,
+      errorPolicy: 'all',
+    }
+  );
+
   const billingStatus = data?.currentBillingStatus;
+  const badge = billingPlanBadge(planData?.organizationBillingPlan ?? null);
 
   // Loading state
-  if (loading) {
+  if (loading || planLoading) {
     return (
       <div className={cn('rounded-[14px] bg-grouped-tertiary px-4 py-3.5', className)}>
         <div className="flex items-center justify-between">
@@ -104,8 +116,11 @@ export function BillingStatusBar({ organizationId, className }: Readonly<Billing
             </span>
           )}
 
-          <span className="text-sm font-medium text-foreground" data-testid="dashboard-billing-free-period">
-            Okres bezpłatny
+          <span
+            className="text-sm font-medium text-foreground"
+            data-testid={badge.hasPlan ? 'dashboard-billing-plan' : 'dashboard-billing-free-period'}
+          >
+            {badge.label}
           </span>
 
           {/* Arrow */}
