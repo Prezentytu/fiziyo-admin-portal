@@ -36,6 +36,8 @@ import { buildExerciseLoadMutationVars } from '@/utils/exerciseLoadMutation';
 import { buildMappingOverridesFromParams } from '@/features/exercise-sets/utils/buildMappingOverridesFromParams';
 import { useExercisePickerLibrary } from '@/hooks/useExercisePickerLibrary';
 import { countExerciseUsage, toBuilderExercises } from '@/features/exercise-sets/utils/builderExercises';
+import { useCreateExerciseInSet } from '@/features/exercise-sets/hooks/useCreateExerciseInSet';
+import { ExerciseDialog } from '@/features/exercises/ExerciseDialog';
 import type {
   ExerciseTagsResponse,
   TagCategoriesResponse,
@@ -128,6 +130,7 @@ export function AddExerciseToSetDialog({
   const {
     exercises: pickerExercises,
     library,
+    loadExercise,
     detailsPending,
     ensureDetailsReady,
   } = useExercisePickerLibrary<PickerExerciseRecord>({
@@ -149,6 +152,19 @@ export function AddExerciseToSetDialog({
     () => toBuilderExercises(pickerExercises, tagsMap),
     [pickerExercises, tagsMap]
   );
+
+  const toBuilderExercise = useCallback(
+    (record: PickerExerciseRecord) => toBuilderExercises([record], tagsMap)[0],
+    [tagsMap]
+  );
+  const createExercise = useCreateExerciseInSet({
+    loadExercise,
+    toBuilderExercise,
+    selectedInstances,
+    exerciseParams,
+    onSelectedInstancesChange: setSelectedInstances,
+    onExerciseParamsChange: setExerciseParams,
+  });
 
   const builderTags: ExerciseTag[] = useMemo(
     () => tags.map((tag) => ({ id: tag.id, name: tag.name, color: tag.color })),
@@ -337,6 +353,10 @@ export function AddExerciseToSetDialog({
               hideNameSection
               onPreviewExercise={handlePreviewExercise}
               testIdPrefix="set-add-exercise"
+              onCreateExercise={createExercise.openCreateExercise}
+              isCreatingExercise={createExercise.isCreatingExercise}
+              createExerciseDescription="Dodaj ćwiczenie i od razu wstaw je do zestawu"
+              createExerciseTestId="set-add-exercise-create-exercise-btn"
               readonlyInstanceIds={initialInstanceIdsRef.current}
             />
           </div>
@@ -363,6 +383,8 @@ export function AddExerciseToSetDialog({
             </Button>
           </div>
         </DialogContent>
+
+        <ExerciseDialog {...createExercise.dialogProps} organizationId={organizationId} />
       </Dialog>
 
       <ConfirmDialog

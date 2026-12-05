@@ -78,7 +78,7 @@ interface CustomizeSetStepProps {
   // Preview exercise callback
   onPreviewExercise?: (exercise: BuilderExercise, params?: ExerciseParams) => void;
   // Quick action - create exercise without leaving wizard
-  onCreateExercise?: () => void;
+  onCreateExercise?: (searchQuery: string) => void;
   isCreatingExercise?: boolean;
 }
 

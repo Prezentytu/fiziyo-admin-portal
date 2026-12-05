@@ -9,6 +9,7 @@ vi.mock('next/image', () => ({
 
 const mockUseQuery = vi.fn();
 const mockUseMutation = vi.fn();
+vi.mock('@/features/exercises/ExerciseDialog', () => ({ ExerciseDialog: () => null }));
 vi.mock('@apollo/client/react', () => ({
   useQuery: (...args: unknown[]) => mockUseQuery(...args),
   useMutation: () => [mockUseMutation(), { loading: false }],

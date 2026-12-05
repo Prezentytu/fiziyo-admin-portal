@@ -52,6 +52,8 @@ import { defaultSetName } from '@/features/exercise-sets/utils/defaultSetName';
 import { countExerciseUsage } from '@/features/exercise-sets/utils/builderExercises';
 import { buildMappingOverridesFromParams } from '@/features/exercise-sets/utils/buildMappingOverridesFromParams';
 import { SetCreatedDialog, type CreatedSetInfo } from '@/features/exercise-sets/SetCreatedDialog';
+import { useCreateExerciseInSet } from '@/features/exercise-sets/hooks/useCreateExerciseInSet';
+import { ExerciseDialog } from '@/features/exercises/ExerciseDialog';
 
 interface CreateSetWizardProps {
   open: boolean;
@@ -174,6 +176,7 @@ export function CreateSetWizard({
   const {
     exercises: pickerExercises,
     library,
+    loadExercise,
     detailsPending,
     ensureDetailsReady,
   } = useExercisePickerLibrary<ExerciseWithTags>({
@@ -226,6 +229,19 @@ export function CreateSetWizard({
   const exercises: BuilderExercise[] = useMemo(() => {
     return mapExercisesWithTags(pickerExercises, tagsMap) as BuilderExercise[];
   }, [pickerExercises, tagsMap]);
+
+  const toBuilderExercise = useCallback(
+    (record: ExerciseWithTags) => (mapExercisesWithTags([record], tagsMap) as BuilderExercise[])[0],
+    [tagsMap]
+  );
+  const createExercise = useCreateExerciseInSet({
+    loadExercise,
+    toBuilderExercise,
+    selectedInstances,
+    exerciseParams,
+    onSelectedInstancesChange: setSelectedInstances,
+    onExerciseParamsChange: setExerciseParams,
+  });
 
   const builderTags: ExerciseTag[] = useMemo(
     () => tags.map((tag) => ({ id: tag.id, name: tag.name, color: tag.color })),
@@ -505,6 +521,10 @@ export function CreateSetWizard({
               onPreviewExercise={handlePreviewExercise}
               testIdPrefix="set-create-wizard"
               showWarmupToggle
+              onCreateExercise={createExercise.openCreateExercise}
+              isCreatingExercise={createExercise.isCreatingExercise}
+              createExerciseDescription="Dodaj ćwiczenie i od razu wstaw je do zestawu"
+              createExerciseTestId="set-create-wizard-create-exercise-btn"
             />
           </div>
 
@@ -559,6 +579,8 @@ export function CreateSetWizard({
           }}
           testIdPrefix="set-create-wizard-preview"
         />
+
+        <ExerciseDialog {...createExercise.dialogProps} organizationId={organizationId} />
       </Dialog>
 
       <SetCreatedDialog createdSet={createdSet} onClose={() => setCreatedSet(null)} backLabel={nextStepsBackLabel} />

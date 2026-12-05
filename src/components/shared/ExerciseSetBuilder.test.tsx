@@ -168,6 +168,24 @@ describe('ExerciseSetBuilder preview semantics', () => {
     expect(onSelectedInstancesChange.mock.calls[0][0]).toHaveLength(3);
   });
 
+  it('gdy wyszukiwanie nic nie znajduje, proponuje utworzenie ćwiczenia z wpisaną nazwą', async () => {
+    const user = userEvent.setup();
+    const onCreateExercise = vi.fn();
+
+    render(
+      <ExerciseSetBuilder
+        {...createProps({ availableExercises: [], onCreateExercise }, { search: ' mostek z gumą ', itemIds: [] })}
+      />
+    );
+
+    expect(screen.getByText('Brak wyników wyszukiwania')).toBeInTheDocument();
+    const createTile = screen.getByTestId('assignment-create-exercise-tile-btn');
+    expect(createTile).toHaveTextContent('Utwórz „mostek z gumą”');
+
+    await user.click(createTile);
+    expect(onCreateExercise).toHaveBeenCalledWith(' mostek z gumą ');
+  });
+
   it('triggers exercise preview from thumbnails', async () => {
     const user = userEvent.setup();
     const onPreviewExercise = vi.fn();
