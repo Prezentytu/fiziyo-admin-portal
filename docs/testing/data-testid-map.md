@@ -584,6 +584,12 @@ Strony organizacji (tylko owner/admin) są w menu konta, nie w sidebarze. Menu r
 | `assign-customize-{id}-reps-input`      | Powtórzenia                               | `CustomizeExercisesStep.tsx`  |
 | `assign-schedule-start-date`            | Data rozpoczęcia                          | `ScheduleStep.tsx`            |
 | `assign-schedule-end-date`              | Data zakończenia                          | `ScheduleStep.tsx`            |
+| `assign-schedule-duration-{n}-weeks`    | Kafelek okresu: 2/4/8 tyg.                | `ScheduleStep.tsx`            |
+| `assign-schedule-duration-custom`       | Kafelek okresu: Własny okres              | `ScheduleStep.tsx`            |
+| `assign-schedule-duration-custom-panel` | Panel: liczba tygodni (Własny)            | `ScheduleStep.tsx`            |
+| `assign-schedule-duration-weeks-dec`    | Liczba tygodni: −                         | `ScheduleStep.tsx`            |
+| `assign-schedule-duration-weeks-inc`    | Liczba tygodni: +                         | `ScheduleStep.tsx`            |
+| `assign-schedule-duration-length`       | Długość planu (Własny)                    | `ScheduleStep.tsx`            |
 | `assign-schedule-note`                  | Notatka dla pacjenta (opcjonalna)         | `ScheduleStep.tsx`            |
 | `assign-schedule-*-input`               | Ukryte radio w opcjach harmonogramu       | `ScheduleStep.tsx`            |
 | `assign-schedule-summary`               | Stopka podsumowania harmonogramu          | `ScheduleStep.tsx`            |
