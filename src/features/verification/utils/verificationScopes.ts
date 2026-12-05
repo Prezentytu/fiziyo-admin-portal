@@ -16,7 +16,12 @@ export interface VerificationScopeAccess {
   canManageOrganization: boolean;
   canReviewExercises: boolean;
   isSiteSuperAdmin: boolean;
+  /** Demo pool reviewer: the catalog queue holds only demo pool exercises. */
+  isDemoReviewer?: boolean;
 }
+
+const DEMO_POOL_LABEL = 'Pula demo FiziYo';
+const DEMO_POOL_AUDIENCE = 'Widzą gabinety z pulą demo';
 
 const VERIFICATION_SCOPES: ReadonlyArray<
   VerificationScope & { isAvailable: (access: VerificationScopeAccess) => boolean }
@@ -37,7 +42,7 @@ const VERIFICATION_SCOPES: ReadonlyArray<
     group: 'moderation',
     href: '/verification',
     testId: 'nav-link-verification-global',
-    isAvailable: (access) => access.canReviewExercises,
+    isAvailable: (access) => access.canReviewExercises || access.isDemoReviewer === true,
   },
   {
     key: 'cross-org',
@@ -65,11 +70,13 @@ export function getVerificationScopes(
   organizationName?: string | null
 ): VerificationScope[] {
   const ownLabel = organizationName?.trim();
+  const demoOnly = access.isDemoReviewer === true && !access.canReviewExercises;
   return VERIFICATION_SCOPES.filter((scope) => scope.isAvailable(access)).map(
     ({ key, label, audience, group, href, testId }) => ({
       key,
-      label: key === 'organization' && ownLabel ? ownLabel : label,
-      audience,
+      label:
+        key === 'organization' && ownLabel ? ownLabel : key === 'global' && demoOnly ? DEMO_POOL_LABEL : label,
+      audience: key === 'global' && demoOnly ? DEMO_POOL_AUDIENCE : audience,
       group,
       href,
       testId,

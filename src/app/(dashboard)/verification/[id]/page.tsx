@@ -47,7 +47,7 @@ export default function VerificationDetailPage({ params }: Readonly<Verification
   const apolloClient = useApolloClient();
   const { currentOrganization } = useOrganization();
   const searchParams = useSearchParams();
-  const { canReviewExercises, isLoading: roleLoading } = useSystemRole();
+  const { canVerifyCatalog, isLoading: roleLoading } = useSystemRole();
 
   const { data, loading, error, refetch } = useQuery<ExerciseByIdForAdminResponse>(GET_EXERCISE_BY_ID_FOR_ADMIN_QUERY, {
     variables: { id },
@@ -103,7 +103,7 @@ export default function VerificationDetailPage({ params }: Readonly<Verification
       ...queueOrderingVariables(queueOrdering),
       assignee: queueAssignee === 'all' ? null : queueAssignee,
     },
-    skip: !canReviewExercises || !id,
+    skip: !canVerifyCatalog || !id,
     fetchPolicy: 'cache-and-network',
   });
 
@@ -143,7 +143,7 @@ export default function VerificationDetailPage({ params }: Readonly<Verification
     return current.enrichmentData ?? null;
   }, [apolloClient, id]);
 
-  if (!roleLoading && !canReviewExercises) {
+  if (!roleLoading && !canVerifyCatalog) {
     return (
       <div className="flex h-full items-center justify-center">
         <EmptyState icon={FileText} title="Brak dostępu" description="Nie masz uprawnień do weryfikacji ćwiczeń." />

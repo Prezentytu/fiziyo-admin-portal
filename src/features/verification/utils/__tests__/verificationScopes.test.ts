@@ -20,6 +20,21 @@ describe('getVerificationScopes', () => {
     expect(scopes.map((scope) => scope.key)).toEqual(['global', 'names']);
   });
 
+  it('gives the demo pool reviewer only the catalog queue, named after the demo pool', () => {
+    const scopes = getVerificationScopes({ ...NO_ACCESS, canManageOrganization: true, isDemoReviewer: true }, 'Gabinet');
+
+    expect(scopes.map((scope) => [scope.key, scope.label])).toEqual([
+      ['organization', 'Gabinet'],
+      ['global', 'Pula demo FiziYo'],
+    ]);
+  });
+
+  it('keeps the catalog label for the team even with the demo reviewer flag', () => {
+    const scopes = getVerificationScopes({ ...NO_ACCESS, canReviewExercises: true, isDemoReviewer: true });
+
+    expect(scopes.find((scope) => scope.key === 'global')?.label).toBe('Katalog FiziYo');
+  });
+
   it('orders every queue for a super admin who also manages an organization', () => {
     const scopes = getVerificationScopes({
       canManageOrganization: true,
