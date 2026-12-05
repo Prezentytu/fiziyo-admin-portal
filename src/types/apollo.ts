@@ -194,15 +194,12 @@ export interface Exercise {
 
   // Global submission tracking (nowy model weryfikacji)
   globalSubmissionId?: string;
-  globalSubmissionStatus?: 'DRAFT' | 'PENDING_REVIEW' | 'CHANGES_REQUESTED' | 'PUBLISHED' | 'ARCHIVED_GLOBAL' | 'UPDATE_PENDING' | null;
+  globalSubmissionStatus?:
+    'DRAFT' | 'PENDING_REVIEW' | 'CHANGES_REQUESTED' | 'PUBLISHED' | 'ARCHIVED_GLOBAL' | 'UPDATE_PENDING' | null;
   sourceOrganizationExerciseId?: string;
   submittedToGlobalAt?: string;
   organizationVerificationStatus?:
-    | 'NOT_SUBMITTED'
-    | 'PENDING_ORG_REVIEW'
-    | 'ORG_CHANGES_REQUESTED'
-    | 'ORG_VERIFIED'
-    | 'ORG_ARCHIVED';
+    'NOT_SUBMITTED' | 'PENDING_ORG_REVIEW' | 'ORG_CHANGES_REQUESTED' | 'ORG_VERIFIED' | 'ORG_ARCHIVED';
 
   // Legacy aliasy (dla kompatybilności wstecznej)
   description?: string;
@@ -607,6 +604,28 @@ export interface CurrentBillingStatus {
 
 export interface GetCurrentBillingStatusResponse {
   currentBillingStatus: CurrentBillingStatus;
+}
+
+/** Plan rozliczenia gabinetu ustawiony przez zespół FiziYo w Ops. */
+export interface OrganizationBillingPlan {
+  organizationId: string;
+  tierId: string;
+  tierName: string;
+  activePatients: number;
+  /** null = próg bez limitu (wycena). */
+  patientLimit: number | null;
+  /** Limit jest miękki: nic nie blokuje. */
+  isOverLimit: boolean;
+  /** trial, active albo cancelled. */
+  status: string;
+  trialEndsAt: string | null;
+  /** null = wycena indywidualna. */
+  priceGross: number | null;
+  priceGuaranteedUntil: string | null;
+}
+
+export interface GetOrganizationBillingPlanResponse {
+  organizationBillingPlan: OrganizationBillingPlan | null;
 }
 
 export interface GetBillingDetailsResponse {
