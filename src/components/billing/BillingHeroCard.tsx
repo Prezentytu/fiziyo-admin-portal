@@ -158,7 +158,7 @@ export function BillingHeroCard({ organizationId, className }: BillingHeroCardPr
 
           <p
             className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight"
-            data-testid={plan ? 'billing-hero-plan' : 'billing-hero-free-period'}
+            data-testid={displayData.view.hasPlan ? 'billing-hero-plan' : 'billing-hero-free-period'}
           >
             {displayData.view.headline}
           </p>
@@ -189,7 +189,7 @@ export function BillingHeroCard({ organizationId, className }: BillingHeroCardPr
                 {displayData.view.patients}
               </p>
               <p className="text-xs text-muted-foreground">
-                {plan && plan.patientLimit !== null ? 'Pacjenci w planie / limit progu' : 'Aktywnych pacjentów'}
+                {displayData.view.patientsLabel}
               </p>
             </div>
           </div>

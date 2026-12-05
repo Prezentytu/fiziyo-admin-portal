@@ -72,6 +72,17 @@ describe('unknown plan status', () => {
     expect(view.headline).toBe('Korzystasz bezpłatnie');
     expect(view.detail).not.toMatch(/zł/);
     expect(view.patients).toBe('4');
+    expect(view.hasPlan).toBe(false);
+    expect(view.patientsLabel).toBe('Aktywnych pacjentów');
+  });
+});
+
+describe('patients label', () => {
+  it('names the tier limit only for a known plan that has one', () => {
+    expect(billingPlanView(plan(), 0).patientsLabel).toBe('Pacjenci w planie / limit progu');
+    expect(billingPlanView(plan({ patientLimit: null }), 0).patientsLabel).toBe('Aktywnych pacjentów');
+    expect(billingPlanView(null, 0).patientsLabel).toBe('Aktywnych pacjentów');
+    expect(billingPlanView(plan({ status: 'cancelled' }), 0).hasPlan).toBe(true);
   });
 });
 

@@ -9,7 +9,13 @@ export interface BillingPlanView {
   patients: string;
   /** Limit jest miękki: tylko zaproszenie do rozmowy, pacjenci ćwiczą dalej. */
   overLimitMessage: string | null;
+  /** Czy karta pokazuje plan (znany status); steruje testid i etykietą pacjentów. */
+  hasPlan: boolean;
+  /** Podpis pod liczbą pacjentów. */
+  patientsLabel: string;
 }
+
+const PATIENTS_LABEL = 'Aktywnych pacjentów';
 
 const FREE_DETAIL = 'O zmianach w rozliczeniu uprzedzimy Cię 14 dni wcześniej.';
 
@@ -53,6 +59,8 @@ export function billingPlanView(
       detail: FREE_DETAIL,
       patients: String(activePatientsFallback),
       overLimitMessage: null,
+      hasPlan: false,
+      patientsLabel: PATIENTS_LABEL,
     };
   }
 
@@ -61,6 +69,7 @@ export function billingPlanView(
   const overLimitMessage = plan.isOverLimit
     ? 'Masz więcej pacjentów, niż obejmuje Twój próg. Pacjenci ćwiczą dalej bez przerw, porozmawiajmy o progu.'
     : null;
+  const patientsLabel = plan.patientLimit === null ? PATIENTS_LABEL : 'Pacjenci w planie / limit progu';
   const tierAndPrice = `${plan.tierName}: ${formatPrice(plan.priceGross)}`;
   const guarantee = plan.priceGuaranteedUntil ? `, cena gwarantowana do ${formatDate(plan.priceGuaranteedUntil)}` : '';
 
@@ -70,6 +79,8 @@ export function billingPlanView(
       detail: `Potem ${tierAndPrice}${guarantee}. ${FREE_DETAIL}`,
       patients,
       overLimitMessage,
+      hasPlan: true,
+      patientsLabel,
     };
   }
 
@@ -79,6 +90,8 @@ export function billingPlanView(
       detail: 'Pacjenci w trakcie planu ćwiczą dalej. Napisz do nas, jeśli chcesz wrócić.',
       patients,
       overLimitMessage: null,
+      hasPlan: true,
+      patientsLabel,
     };
   }
 
@@ -87,5 +100,7 @@ export function billingPlanView(
     detail: `Faktura raz w miesiącu, płatność przelewem${guarantee}.`,
     patients,
     overLimitMessage,
+    hasPlan: true,
+    patientsLabel,
   };
 }
