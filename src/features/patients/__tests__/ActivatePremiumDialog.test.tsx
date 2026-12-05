@@ -128,7 +128,7 @@ describe('ActivatePremiumDialog', () => {
     });
   });
 
-  it('nie zapowiada doliczenia 15 PLN przy cofnięciu dostępu', async () => {
+  it('nie zapowiada dopłaty do rachunku przy przedłużeniu ani cofnięciu dostępu', async () => {
     const user = userEvent.setup();
 
     render(
@@ -141,14 +141,12 @@ describe('ActivatePremiumDialog', () => {
       />
     );
 
-    expect(screen.getByTestId('patient-premium-charge-notice')).toBeInTheDocument();
-    expect(screen.getByText(/15 PLN/)).toBeInTheDocument();
+    expect(screen.queryByTestId('patient-premium-charge-notice')).not.toBeInTheDocument();
+    expect(screen.queryByText(/PLN|zostanie doliczonych/i)).not.toBeInTheDocument();
 
     await user.click(screen.getByText('Cofnij dostęp teraz'));
 
-    expect(screen.queryByTestId('patient-premium-charge-notice')).not.toBeInTheDocument();
-    expect(screen.queryByText(/15 PLN/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/zostanie doliczonych/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/PLN|zostanie doliczonych/i)).not.toBeInTheDocument();
   });
 });
 

@@ -2,9 +2,8 @@
 
 import { useQuery } from '@apollo/client/react';
 import Link from 'next/link';
-import { Wallet, ChevronRight, Sparkles, Gift } from 'lucide-react';
+import { Wallet, ChevronRight, Sparkles } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { GET_CURRENT_BILLING_STATUS_QUERY } from '@/graphql/queries/billing.queries';
 import type { GetCurrentBillingStatusResponse } from '@/types/apollo';
@@ -23,7 +22,7 @@ interface BillingStatusBarProps {
 // ========================================
 
 /**
- * Płaski pasek statusu rozliczeń Pay-as-you-go.
+ * Płaski pasek statusu rozliczenia gabinetu: okres bezpłatny i liczba aktywnych pacjentów, bez kwot.
  * Wyświetlany na dole dashboardu, działa jako separator i link do /finances.
  */
 export function BillingStatusBar({ organizationId, className }: Readonly<BillingStatusBarProps>) {
@@ -58,18 +57,9 @@ export function BillingStatusBar({ organizationId, className }: Readonly<Billing
     return null;
   }
 
-  const { estimatedTotal, activePatientsInMonth, currentlyActivePremium, currency, isPilotMode } = billingStatus;
-  // Use currentlyActivePremium (teraz aktywni) zamiast activePatientsInMonth (w tym miesiącu)
+  const { activePatientsInMonth, currentlyActivePremium } = billingStatus;
   const activeCount = currentlyActivePremium ?? activePatientsInMonth;
   const hasActivity = activeCount > 0;
-  let amountClassName = 'text-muted-foreground group-hover:text-foreground';
-  if (!isPilotMode && hasActivity) {
-    amountClassName = 'text-status-success group-hover:text-status-success';
-  }
-
-  // W pilot mode zawsze 0 PLN
-  const displayAmount = isPilotMode ? 0 : estimatedTotal;
-  const formattedAmount = `${displayAmount.toLocaleString('pl-PL')} ${currency}`;
 
   return (
     <Link
@@ -114,25 +104,8 @@ export function BillingStatusBar({ organizationId, className }: Readonly<Billing
             </span>
           )}
 
-          {/* Pilot mode badge */}
-          {isPilotMode && hasActivity && (
-            <Badge
-              variant="outline"
-              className="gap-1 border-border/80 bg-muted px-2.5 py-1 text-xs font-medium text-foreground shadow-sm"
-            >
-              <Gift className="h-3 w-3 text-primary" />
-              Wczesny dostęp
-            </Badge>
-          )}
-
-          {/* Amount */}
-          <span
-            className={cn(
-              'text-base font-bold tabular-nums transition-colors',
-              amountClassName
-            )}
-          >
-            {formattedAmount}
+          <span className="text-sm font-medium text-foreground" data-testid="dashboard-billing-free-period">
+            Okres bezpłatny
           </span>
 
           {/* Arrow */}

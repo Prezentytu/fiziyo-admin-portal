@@ -1,5 +1,7 @@
 # Billing Widget Pay-as-you-go - Dokumentacja
 
+> **Nieaktualne od 12.2026.** Stawka 15 PLN za pacjenta Premium została wycofana. Panel pokazuje okres bezpłatny i liczbę pacjentów z aktywnym planem, bez kwot (`BillingHeroCard`, `BillingStatusBar`, `TherapistBillingTable`). Nowy model to abonament gabinetu według liczby pacjentów w planie; kwoty czekają na decyzję zespołu. Opis poniżej zostaje jako historia modelu.
+
 > **Stan historyczny.** `BillingSummaryWidget` usunięto 2026-10-09 (nieużywany od refaktoru strony billing, `e2222a5`). Plan gabinetu pokazują dziś `BillingHeroCard` i `BillingStatusBar` z `src/components/billing/`. Model biznesowy poniżej jest aktualny.
 
 ## Przegląd

@@ -15,7 +15,7 @@ function FinancesHeader() {
     <div>
       <h1 className="text-[28px] font-bold leading-[34px] tracking-tight text-foreground">Finanse</h1>
       <p className="mt-1 text-[15px] text-label-secondary">
-        Ile płacisz za FiziYo w tym miesiącu. Rozliczamy się fakturą, poza aplikacją.
+        Rozliczenie gabinetu z FiziYo. Gdy zaczną się opłaty, rozliczymy się fakturą, poza aplikacją.
       </p>
     </div>
   );
@@ -39,7 +39,7 @@ export default function FinancesPage() {
       <PageSheet contentClassName="gap-6" data-testid="finances-billing-page">
         <FinancesHeader />
 
-        {/* Należność za bieżący miesiąc */}
+        {/* Status rozliczenia: okres bezpłatny, bez kwot */}
         <BillingHeroCard organizationId={organizationId} />
 
         {/* Main Grid - 2/3 + 1/3 layout */}

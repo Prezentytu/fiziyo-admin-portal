@@ -84,7 +84,7 @@ const guides = {
     title: 'Finanse i rozliczenia gabinetu',
     text: 'Pod /finances sprawdzisz bieżące rozliczenie gabinetu z FiziYo (przekierowują tam również /finances/earnings i /finances/payouts):',
     bullets: [
-      'Bieżące rozliczenie za aktywnych pacjentów i stawkę licencji w miesiącu',
+      'Bieżące rozliczenie: okres bezpłatny i liczba pacjentów z aktywnym planem',
       'Efektywność zespołu (liczba pacjentów i udział per terapeuta)',
       'Dane do faktur VAT gabinetu',
     ],

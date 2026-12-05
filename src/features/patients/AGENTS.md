@@ -19,7 +19,7 @@ Ze strony pacjenta: przycisk "Przypisz zestaw" otwiera wizard z predefiniowanym 
 ### Premium status
 
 - Hook `usePatientPremium` — sprawdza status Premium
-- Rozliczenia: 15 PLN/pacjent Premium/miesiąc (zgodnie z Billing Widget)
+- Rozliczenia: panel nie pokazuje kwot ani stawki za pacjenta; gabinet płaci abonament według liczby pacjentów w planie, a do decyzji cenowej trwa okres bezpłatny. Dialog aktywacji nie zapowiada dopłaty.
 
 ### Effective display status przypisania
 

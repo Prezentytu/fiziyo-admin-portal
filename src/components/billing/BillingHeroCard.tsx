@@ -2,10 +2,9 @@
 
 import { useMemo } from 'react';
 import { useQuery } from '@apollo/client/react';
-import { CreditCard, Users, Tag, Calendar } from 'lucide-react';
+import { CreditCard, Users, Calendar } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { GET_CURRENT_BILLING_STATUS_QUERY } from '@/graphql/queries/billing.queries';
 import type { GetCurrentBillingStatusResponse } from '@/types/apollo';
@@ -23,7 +22,7 @@ interface BillingHeroCardProps {
 // Helper Functions
 // ========================================
 
-function formatPolishMonthYear(month: number, year: number): string {
+export function formatPolishMonthYear(month: number, year: number): string {
   const months = [
     'Styczeń',
     'Luty',
@@ -39,20 +38,6 @@ function formatPolishMonthYear(month: number, year: number): string {
     'Grudzień',
   ];
   return `${months[month - 1]} ${year}`;
-}
-
-/** Faktura za dany miesiąc wychodzi pierwszego dnia kolejnego. */
-export function formatInvoiceDate(month: number, year: number): string {
-  const nextMonth = month === 12 ? 1 : month + 1;
-  const invoiceYear = month === 12 ? year + 1 : year;
-  return `01.${String(nextMonth).padStart(2, '0')}.${invoiceYear}`;
-}
-
-function formatCurrency(amount: number): string {
-  return amount.toLocaleString('pl-PL', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
 }
 
 // ========================================
@@ -73,16 +58,11 @@ export function BillingHeroCard({ organizationId, className }: BillingHeroCardPr
   const displayData = useMemo(() => {
     if (!billingStatus) return null;
 
-    const { activePatientsInMonth, pricePerPatient, estimatedTotal, currency, month, year } = billingStatus;
+    const { activePatientsInMonth, currentlyActivePremium, month, year } = billingStatus;
 
     return {
-      activePatients: activePatientsInMonth,
-      pricePerPatient,
-      totalAmount: estimatedTotal,
-      currency,
+      activePatients: currentlyActivePremium ?? activePatientsInMonth,
       period: formatPolishMonthYear(month, year),
-      formattedAmount: formatCurrency(estimatedTotal),
-      invoiceDate: formatInvoiceDate(month, year),
     };
   }, [billingStatus]);
 
@@ -148,7 +128,7 @@ export function BillingHeroCard({ organizationId, className }: BillingHeroCardPr
       <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-primary via-primary to-violet" />
 
       <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-        {/* Left side - Main amount */}
+        {/* Left side - Status */}
         <div className="space-y-2">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/20 backdrop-blur-sm">
@@ -163,31 +143,10 @@ export function BillingHeroCard({ organizationId, className }: BillingHeroCardPr
             </div>
           </div>
 
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <div className="cursor-help">
-                  <p
-                    className="text-4xl sm:text-5xl font-bold text-foreground tabular-nums tracking-tight"
-                    data-testid="billing-hero-amount"
-                  >
-                    {displayData.formattedAmount}
-                    <span className="text-xl sm:text-2xl text-muted-foreground ml-2">{displayData.currency}</span>
-                  </p>
-                </div>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" className="max-w-xs">
-                <p className="text-sm">
-                  Należność jest estymowana i może się zmienić do końca miesiąca w zależności od liczby aktywowanych
-                  licencji Premium.
-                </p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-
-          <p className="text-sm text-text-tertiary">
-            Należność netto • Faktura {displayData.invoiceDate} na dane do faktury, płatność przelewem
+          <p className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight" data-testid="billing-hero-free-period">
+            Korzystasz bezpłatnie
           </p>
+          <p className="text-sm text-text-tertiary">O zmianach w rozliczeniu uprzedzimy Cię 14 dni wcześniej.</p>
         </div>
 
         {/* Right side - Stats pills */}
@@ -201,20 +160,7 @@ export function BillingHeroCard({ organizationId, className }: BillingHeroCardPr
               <p className="text-xl font-bold text-foreground tabular-nums" data-testid="billing-hero-patients">
                 {displayData.activePatients}
               </p>
-              <p className="text-xs text-muted-foreground">Aktywnych Pacjentów</p>
-            </div>
-          </div>
-
-          {/* Price per license pill */}
-          <div className="flex items-center gap-3 rounded-xl bg-surface-light/50 backdrop-blur-sm border border-border px-4 py-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-status-success-muted">
-              <Tag className="h-4 w-4 text-status-success" />
-            </div>
-            <div>
-              <p className="text-xl font-bold text-foreground tabular-nums">
-                {displayData.pricePerPatient} {displayData.currency}
-              </p>
-              <p className="text-xs text-muted-foreground">Stawka / Licencja</p>
+              <p className="text-xs text-muted-foreground">Aktywnych pacjentów</p>
             </div>
           </div>
 
