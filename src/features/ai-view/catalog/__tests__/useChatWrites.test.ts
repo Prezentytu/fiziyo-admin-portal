@@ -5,6 +5,7 @@ import { useCreatePatient, useSendPlan } from '../useChatWrites';
 
 const { createSetMock } = vi.hoisted(() => ({ createSetMock: vi.fn() }));
 
+vi.mock('@/hooks/useRoleAccess', () => ({ useRoleAccess: () => ({ canViewBilling: true }) }));
 vi.mock('@apollo/client/react', () => ({
   useMutation: () => [createSetMock, { loading: false }],
   useApolloClient: () => ({ query: vi.fn(async () => ({})), refetchQueries: vi.fn(async () => []) }),

@@ -26,6 +26,7 @@ import { GET_USER_BY_CLERK_ID_QUERY, GET_USER_ORGANIZATIONS_QUERY } from '@/grap
 import { GET_ORGANIZATION_CLINICS_QUERY } from '@/graphql/queries/clinics.queries';
 import { GET_CURRENT_BILLING_STATUS_QUERY } from '@/graphql/queries/billing.queries';
 import { useOrganization } from '@/contexts/OrganizationContext';
+import { useRoleAccess } from '@/hooks/useRoleAccess';
 import { DashboardRouteLoading } from '@/components/layout/DashboardRouteLoading';
 import type {
   UserByClerkIdResponse,
@@ -52,6 +53,7 @@ const STAFF_ROLES = new Set(['owner', 'admin', 'therapist', 'staff']);
 export default function OrganizationPage() {
   const { user } = useUser();
   const { currentOrganization, isLoading: orgContextLoading } = useOrganization();
+  const { canViewBilling } = useRoleAccess();
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -108,10 +110,10 @@ export default function OrganizationPage() {
     skip: !organizationId,
   });
 
-  // Get billing status (for therapist patient counts)
+  // Get billing status (for therapist patient counts); backend daje go tylko ownerowi i adminowi
   const { data: billingData } = useQuery<GetCurrentBillingStatusResponse>(GET_CURRENT_BILLING_STATUS_QUERY, {
     variables: { organizationId: organizationId || '' },
-    skip: !organizationId,
+    skip: !organizationId || !canViewBilling,
     errorPolicy: 'all',
   });
 

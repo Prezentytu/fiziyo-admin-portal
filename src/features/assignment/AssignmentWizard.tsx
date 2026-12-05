@@ -111,7 +111,8 @@ import {
 import { useExercisePickerLibrary } from '@/hooks/useExercisePickerLibrary';
 import { GET_PATIENT_ASSIGNMENTS_BY_USER_QUERY } from '@/graphql/queries/patientAssignments.queries';
 import { planEditSummary, planEditToast } from './utils/planVersionNotice';
-import { GET_CURRENT_BILLING_STATUS_QUERY } from '@/graphql/queries/billing.queries';
+import { billingRefetchQueries } from '@/components/billing/utils/billingRefetch';
+import { useRoleAccess } from '@/hooks/useRoleAccess';
 import type { OrganizationExerciseSetsResponse, OrganizationPatientsResponse } from '@/types/apollo';
 import type {
   AddExerciseToExerciseSetMutationData,
@@ -281,6 +282,7 @@ function AssignmentWizardContent({
 
   // State for customize-set mode - true when creating new set, false when customizing existing
   const [isCreatingNewSet, setIsCreatingNewSet] = useState(false);
+  const { canViewBilling } = useRoleAccess();
 
   // Compute dynamic steps based on what's preselected and if creating new set
   const steps = useMemo(
@@ -1459,8 +1461,8 @@ function AssignmentWizardContent({
 
     // Refetched once after the assignment loop instead of once per patient (each pulls full org lists).
     const assignRefetchQueries = [
-      // Billing status (aktywni pacjenci premium) - odświeża badge na dashboardzie
-      { query: GET_CURRENT_BILLING_STATUS_QUERY, variables: { organizationId } },
+      // Billing status (aktywni pacjenci premium) - odświeża badge na dashboardzie, tylko owner i admin
+      ...billingRefetchQueries(canViewBilling, organizationId),
       // Refresh sets list to update assignment counters on cards
       { query: GET_ORGANIZATION_EXERCISE_SETS_QUERY, variables: { organizationId } },
       // Always refetch patients list (premium status may change)

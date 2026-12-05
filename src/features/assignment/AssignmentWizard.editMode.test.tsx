@@ -7,6 +7,7 @@ import type { AssignmentEditInput, Patient } from './types';
 
 const picker = vi.hoisted(() => ({ detailsPending: false }));
 
+vi.mock('@/hooks/useRoleAccess', () => ({ useRoleAccess: () => ({ canViewBilling: true }) }));
 vi.mock('@apollo/client/react', () => ({
   useQuery: () => ({ data: undefined, loading: false, refetch: vi.fn() }),
   useMutation: () => [vi.fn(), { loading: false }],
