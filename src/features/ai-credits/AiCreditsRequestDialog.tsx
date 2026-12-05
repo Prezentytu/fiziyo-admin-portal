@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/dialog';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import { NumberStepControls, numberStepInputClass } from '@/components/shared/NumberStepControls';
 import { Textarea } from '@/components/ui/textarea';
 import { REQUEST_AI_CREDITS_MUTATION } from '@/graphql/mutations/billing.mutations';
 import { GET_AI_CREDIT_REQUESTS_QUERY } from '@/graphql/queries/billing.queries';
@@ -33,6 +34,9 @@ import {
   REQUEST_STATUS_LABELS,
   type CreditsRequestFormValues,
 } from './utils/creditsRequest';
+
+/** Krok „−” / „+” przy liczbie kredytów (domyślna prośba to 500). */
+const CREDITS_STEP = 50;
 
 interface AiCreditsRequestDialogProps {
   readonly open: boolean;
@@ -115,21 +119,33 @@ export function AiCreditsRequestDialog({ open, onOpenChange }: AiCreditsRequestD
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Liczba kredytów</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        inputMode="numeric"
+                    <div className="relative">
+                      <FormControl>
+                        <Input
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          step={1}
+                          value={Number.isNaN(field.value) ? '' : field.value}
+                          onChange={(event) => field.onChange(event.target.valueAsNumber)}
+                          onBlur={field.onBlur}
+                          name={field.name}
+                          ref={field.ref}
+                          disabled={loading}
+                          className={numberStepInputClass(false)}
+                          data-testid="ai-credits-request-amount-input"
+                        />
+                      </FormControl>
+                      <NumberStepControls
+                        value={Number.isFinite(field.value) ? field.value : null}
                         min={1}
-                        step={1}
-                        value={Number.isNaN(field.value) ? '' : field.value}
-                        onChange={(event) => field.onChange(event.target.valueAsNumber)}
-                        onBlur={field.onBlur}
-                        name={field.name}
-                        ref={field.ref}
+                        step={CREDITS_STEP}
+                        label="Liczba kredytów"
                         disabled={loading}
-                        data-testid="ai-credits-request-amount-input"
+                        testIdPrefix="ai-credits-request-amount-input"
+                        onStep={field.onChange}
                       />
-                    </FormControl>
+                    </div>
                     <FormMessage />
                   </FormItem>
                 )}

@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SIDE_OPTIONS } from '@/components/shared/exercise/fieldContract';
+import { NumberStepControls, numberStepInputClass } from '@/components/shared/NumberStepControls';
 import { Textarea } from '@/components/ui/textarea';
 import { PlayerHintLengthCounter } from '@/components/shared/enrichment/PlayerHintLengthCounter';
 import { getLongestText } from '@/features/exercises/utils/playerHintLength';
@@ -74,11 +75,11 @@ export type NewExerciseValues = z.infer<typeof NEW_EXERCISE_SCHEMA>;
 
 type ParamName = 'sets' | 'reps' | 'executionTime' | 'restSets' | 'restReps' | 'preparationTime';
 
-const PARAM_FIELDS: ReadonlyArray<{ name: ParamName; label: string; timeLabel?: string }> = [
+const PARAM_FIELDS: ReadonlyArray<{ name: ParamName; label: string; timeLabel?: string; step?: number }> = [
   { name: 'sets', label: 'Serie' },
   { name: 'reps', label: 'Powtórzenia' },
   { name: 'executionTime', label: 'Czas powtórzenia (s)', timeLabel: 'Czas trzymania (s)' },
-  { name: 'restSets', label: 'Przerwa między seriami (s)' },
+  { name: 'restSets', label: 'Przerwa między seriami (s)', step: 5 },
   { name: 'restReps', label: 'Przerwa między powtórzeniami (s)' },
   { name: 'preparationTime', label: 'Przygotowanie (s)' },
 ];
@@ -488,20 +489,36 @@ export function CreateExerciseCard({ spec, testId, messageId, chosen }: CardProp
           {paramsExpanded && (
             <div className="flex flex-col gap-3 animate-chat-rise">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {PARAM_FIELDS.map((field) => (
-                  <label key={field.name} className="flex flex-col gap-1.5 text-[13px] text-label-secondary">
-                    {exerciseType === 'time' && field.timeLabel ? field.timeLabel : field.label}
-                    <Input
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      className={cn('tabular-nums', fieldClass('params'))}
-                      aria-invalid={errors[field.name] ? true : undefined}
-                      data-testid={`${testId}-${field.name}-input`}
-                      {...form.register(field.name, { valueAsNumber: true })}
-                    />
-                  </label>
-                ))}
+                {PARAM_FIELDS.map((field) => {
+                  const label = exerciseType === 'time' && field.timeLabel ? field.timeLabel : field.label;
+                  const current = paramValues[PARAM_FIELDS.indexOf(field) + 1];
+                  return (
+                    <label key={field.name} className="flex flex-col gap-1.5 text-[13px] text-label-secondary">
+                      {label}
+                      <div className="relative">
+                        <Input
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          className={cn('tabular-nums', numberStepInputClass(false), fieldClass('params'))}
+                          aria-invalid={errors[field.name] ? true : undefined}
+                          data-testid={`${testId}-${field.name}-input`}
+                          {...form.register(field.name, { valueAsNumber: true })}
+                        />
+                        <NumberStepControls
+                          value={typeof current === 'number' && Number.isFinite(current) ? current : null}
+                          min={0}
+                          step={field.step ?? 1}
+                          label={label}
+                          testIdPrefix={`${testId}-${field.name}-input`}
+                          onStep={(next) =>
+                            form.setValue(field.name, next, { shouldDirty: true, shouldValidate: true })
+                          }
+                        />
+                      </div>
+                    </label>
+                  );
+                })}
               </div>
               <div className="flex flex-col gap-1.5 text-[13px] text-label-secondary">
                 <span id={`${testId}-side-label`}>Strona</span>

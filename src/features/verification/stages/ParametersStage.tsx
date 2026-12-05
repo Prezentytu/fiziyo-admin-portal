@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SIDE_OPTIONS } from '@/components/shared/exercise/fieldContract';
+import { NumberStepControls, numberStepInputClass } from '@/components/shared/NumberStepControls';
 import { cn } from '@/lib/utils';
 import type { ExerciseCoreDraft } from '@/features/exercises/useExerciseEditorForm';
 import {
@@ -104,6 +105,8 @@ type DecimalInputProps = Omit<ComponentProps<typeof Input>, 'value' | 'onChange'
   emptyValue?: number | null;
   /** Sets and reps: the patient player counts whole repetitions. */
   integer?: boolean;
+  /** Szybkie „−” / „+” po prawej; pole dostaje własny kontener `relative`. */
+  stepper?: { label: string; step?: number; min?: number; max?: number; suffix?: string };
 };
 
 /**
@@ -117,8 +120,10 @@ function DecimalInput({
   onValueChange,
   emptyValue = null,
   integer = false,
+  stepper,
   onFocus,
   onBlur,
+  className,
   ...props
 }: DecimalInputProps) {
   const format = (next: number | null | undefined) => (next == null ? '' : String(next));
@@ -131,9 +136,10 @@ function DecimalInput({
     if ((parse(text) ?? emptyValue) !== value) setText(format(value));
   }
 
-  return (
+  const input = (
     <Input
       {...props}
+      className={cn(className, stepper && numberStepInputClass(Boolean(stepper.suffix)))}
       data-testid={testId}
       value={text}
       onChange={(event) => {
@@ -158,6 +164,26 @@ function DecimalInput({
         onBlur?.(event);
       }}
     />
+  );
+  if (!stepper) return input;
+  return (
+    <div className="relative">
+      {input}
+      <NumberStepControls
+        value={parse(text) ?? (text.trim() === '' ? null : value)}
+        min={stepper.min}
+        max={stepper.max}
+        step={stepper.step}
+        suffix={stepper.suffix}
+        label={stepper.label}
+        disabled={props.disabled}
+        testIdPrefix={testId}
+        onStep={(next) => {
+          setText(String(next));
+          onValueChange(next);
+        }}
+      />
+    </div>
   );
 }
 
@@ -235,7 +261,7 @@ function ParameterRow({
 
   return (
     <div className="flex flex-col gap-2 border-t-[0.5px] border-separator py-3 first:border-t-0 first:pt-0">
-      <div className="grid grid-cols-[minmax(0,1fr)_112px] items-center gap-x-4 gap-y-2 sm:grid-cols-[200px_112px_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)_176px] items-center gap-x-4 gap-y-2 sm:grid-cols-[200px_152px_minmax(0,1fr)]">
         <div className="flex items-center gap-1">
           <Label htmlFor={inputId} className="text-[15px] font-normal text-foreground">
             {rule.label}
@@ -253,17 +279,20 @@ function ParameterRow({
             aria-invalid={isError || undefined}
             aria-describedby={showNote ? `${inputId}-note` : undefined}
             onValueChange={onChange}
+            stepper={{
+              label: rule.label,
+              // Przerwa między seriami: przyciski co 5 s, suwak zostaje ze swoim krokiem.
+              step: field.key === 'rest' ? 5 : rule.slider.step,
+              min: rule.integer ? 1 : 0,
+              max: rule.hardMax,
+              suffix: rule.unit || undefined,
+            }}
             className={cn(
-              'pr-8 tabular-nums',
+              'tabular-nums',
               isWarning && 'ring-2 ring-status-suggestion/35',
               isError && 'ring-2 ring-status-danger'
             )}
           />
-          {rule.unit && (
-            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[13px] text-label-secondary">
-              {rule.unit}
-            </span>
-          )}
         </div>
         <div className="col-span-2 flex flex-col gap-1 sm:col-span-1">
           <div className="relative flex h-6 items-center">
@@ -562,6 +591,7 @@ export function ParametersStage({
               placeholder={savedLoadLabel ?? 'masa ciała'}
               onValueChange={(value) => onCoreFieldChange('loadKg', value)}
               testId="verification-param-load-input"
+              stepper={{ label: 'Obciążenie', step: 0.5, min: 0, max: 500 }}
             />
             {savedLoadLabel && (
               <p className="text-[13px] text-label-secondary" data-testid="verification-param-saved-load-note">
@@ -604,6 +634,7 @@ export function ParametersStage({
                 emptyValue={0}
                 onValueChange={(value) => onCoreFieldChange(field, value ?? 0)}
                 testId={`verification-param-${field}-input`}
+                stepper={{ label, step: 1, min: 0, max: 300 }}
               />
             </div>
           ))}

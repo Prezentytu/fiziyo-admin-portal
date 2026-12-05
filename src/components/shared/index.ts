@@ -13,6 +13,7 @@ export { CompletionBar } from './CompletionBar';
 export { GhostField } from './GhostField';
 export { SmartAccordion } from './SmartAccordion';
 export { LabeledStepper } from './LabeledStepper';
+export { NumberStepControls, nextStepValue, numberStepInputClass } from './NumberStepControls';
 export { ExerciseSetBuilder } from './ExerciseSetBuilder';
 export { ScheduleSummary } from './schedule';
 export { MediaGallery } from './media/MediaGallery';

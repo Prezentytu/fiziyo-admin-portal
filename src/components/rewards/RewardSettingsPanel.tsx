@@ -2,10 +2,11 @@
 
 import { useMutation } from '@apollo/client/react';
 import { toast } from 'sonner';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { NumberStepControls, numberStepInputClass } from '@/components/shared/NumberStepControls';
 import { Switch } from '@/components/ui/switch';
 import { UPDATE_REWARD_SETTINGS_MUTATION } from '@/graphql/mutations/organizationRewards.mutations';
 import { GET_REWARD_SETTINGS_QUERY } from '@/graphql/queries/organizationRewards.queries';
@@ -19,9 +20,10 @@ export function RewardSettingsPanel({ settings }: { settings: RewardSettings }) 
     onError: (error) => toast.error(error.message),
     onCompleted: () => toast.success('Zapisano ustawienia nagród'),
   });
-  const { register, handleSubmit } = useForm({
+  const { register, handleSubmit, control, setValue } = useForm({
     defaultValues: { recognitionPoints: settings.recognitionPoints, enabledBadges: settings.enabledBadges },
   });
+  const recognitionPoints = useWatch({ control, name: 'recognitionPoints' });
   return (
     <section className="space-y-3 rounded-card bg-surface-card p-5">
       <div className="flex items-center justify-between gap-3">
@@ -72,15 +74,25 @@ export function RewardSettingsPanel({ settings }: { settings: RewardSettings }) 
           >
             <label className="block text-sm">
               Punkty za odznakę (0–{settings.badgePointsMax})
-              <Input
-                className="mt-1 max-w-32"
-                type="number"
-                min={0}
-                max={settings.badgePointsMax}
-                required
-                data-testid="rewards-badge-points"
-                {...register('recognitionPoints', { valueAsNumber: true })}
-              />
+              <div className="relative mt-1 max-w-40 max-sm:max-w-48">
+                <Input
+                  className={numberStepInputClass(false)}
+                  type="number"
+                  min={0}
+                  max={settings.badgePointsMax}
+                  required
+                  data-testid="rewards-badge-points"
+                  {...register('recognitionPoints', { valueAsNumber: true })}
+                />
+                <NumberStepControls
+                  value={Number.isFinite(recognitionPoints) ? recognitionPoints : null}
+                  min={0}
+                  max={settings.badgePointsMax}
+                  label="Punkty za odznakę"
+                  testIdPrefix="rewards-badge-points"
+                  onStep={(next) => setValue('recognitionPoints', next, { shouldDirty: true })}
+                />
+              </div>
             </label>
             <fieldset className="flex flex-wrap gap-3">
               <legend className="mb-2 text-sm">Dostępne odznaki</legend>

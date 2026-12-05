@@ -1,6 +1,7 @@
 'use client';
 
 import { Input } from '@/components/ui/input';
+import { NumberStepControls, numberStepInputClass } from '@/components/shared/NumberStepControls';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
@@ -136,33 +137,42 @@ export function V33ParameterContent({ enrichment, onEnrichmentPathChange }: V33P
         <p className="text-[13px] text-label-secondary">
           Zakres ćwiczenia: od–do. Wartości w polach wyżej spoza zakresu dostaną sugestię.
         </p>
-        <div className="grid grid-cols-[minmax(0,1fr)_88px_88px] items-center gap-x-3 gap-y-2 sm:grid-cols-[220px_96px_96px_minmax(0,1fr)]">
+        <div className="grid grid-cols-2 items-center gap-x-3 gap-y-2 sm:grid-cols-[220px_132px_132px_minmax(0,1fr)]">
           {RANGE_KEYS.map(({ key, label, unit }) => {
             const range = readRange(prescription, key);
             return (
               <div key={key} className="contents">
-                <span className="text-[14px] text-foreground">
+                <span className="col-span-2 text-[14px] text-foreground sm:col-span-1">
                   {label}
                   {unit ? ` (${unit})` : ''}
                 </span>
                 {(['min', 'max'] as const).map((bound) => (
-                  <Input
-                    key={bound}
-                    data-testid={`verification-param-range-${key}-${bound}-input`}
-                    inputMode="decimal"
-                    aria-label={`${label}: ${bound === 'min' ? 'od' : 'do'}`}
-                    placeholder={bound === 'min' ? 'od' : 'do'}
-                    value={range[bound] ?? ''}
-                    onChange={(event) => {
-                      const raw = event.target.value;
-                      const value = parseBound(raw);
-                      if (raw.trim() !== '' && value == null) return;
-                      setPrescription(prescriptionWithBound(prescription, key, bound, value));
-                    }}
-                    className="tabular-nums"
-                  />
+                  <div key={bound} className="relative">
+                    <Input
+                      data-testid={`verification-param-range-${key}-${bound}-input`}
+                      inputMode="decimal"
+                      aria-label={`${label}: ${bound === 'min' ? 'od' : 'do'}`}
+                      placeholder={bound === 'min' ? 'od' : 'do'}
+                      value={range[bound] ?? ''}
+                      onChange={(event) => {
+                        const raw = event.target.value;
+                        const value = parseBound(raw);
+                        if (raw.trim() !== '' && value == null) return;
+                        setPrescription(prescriptionWithBound(prescription, key, bound, value));
+                      }}
+                      className={`tabular-nums ${numberStepInputClass(false)}`}
+                    />
+                    <NumberStepControls
+                      value={range[bound] ?? null}
+                      step={unit === 'kg' ? 0.5 : 1}
+                      min={0}
+                      label={`${label}: ${bound === 'min' ? 'od' : 'do'}`}
+                      testIdPrefix={`verification-param-range-${key}-${bound}-input`}
+                      onStep={(next) => setPrescription(prescriptionWithBound(prescription, key, bound, next))}
+                    />
+                  </div>
                 ))}
-                <span className="col-span-3 text-[12px] text-label-secondary sm:col-span-1">
+                <span className="col-span-2 text-[12px] text-label-secondary sm:col-span-1">
                   {range.default != null ? `z paczki: ${range.default}${unit ? ` ${unit}` : ''}` : ''}
                 </span>
               </div>

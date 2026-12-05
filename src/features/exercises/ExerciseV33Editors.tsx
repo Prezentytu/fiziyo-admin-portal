@@ -4,6 +4,7 @@ import { Plus, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { NumberStepControls, numberStepInputClass } from '@/components/shared/NumberStepControls';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
@@ -83,7 +84,11 @@ export function TextItemsEditor({
             placeholder={placeholder}
             className="min-w-0 w-full"
             onChange={(event) =>
-              onChange(rows.map((entry, entryIndex) => (entryIndex === index ? withTextItem(entry, event.target.value) : entry)))
+              onChange(
+                rows.map((entry, entryIndex) =>
+                  entryIndex === index ? withTextItem(entry, event.target.value) : entry
+                )
+              )
             }
           />
           <Button
@@ -111,7 +116,12 @@ interface TherapistNoteFieldProps {
   onChange: (value: string) => void;
 }
 
-export function TherapistNoteField({ value, disabled = false, dirty = false, onChange }: Readonly<TherapistNoteFieldProps>) {
+export function TherapistNoteField({
+  value,
+  disabled = false,
+  dirty = false,
+  onChange,
+}: Readonly<TherapistNoteFieldProps>) {
   const isOverLimit = value.length > THERAPIST_NOTE_MAX_LENGTH;
 
   return (
@@ -203,21 +213,31 @@ export function EquipmentItemsEditor({
               className="min-w-[200px] flex-1"
               onChange={(event) => patchItem(index, { label: event.target.value })}
             />
-            <Input
-              data-testid={`${prefix}-qty-${index}`}
-              aria-label={`Liczba sztuk sprzętu ${index + 1}`}
-              type="number"
-              min={1}
-              step={1}
-              value={typeof item.qty === 'number' ? item.qty : ''}
-              disabled={disabled}
-              placeholder="szt."
-              className="w-20"
-              onChange={(event) => {
-                const qty = event.target.valueAsNumber;
-                patchItem(index, { qty: Number.isFinite(qty) ? qty : undefined });
-              }}
-            />
+            <div className="relative w-36 max-sm:w-44">
+              <Input
+                data-testid={`${prefix}-qty-${index}`}
+                aria-label={`Liczba sztuk sprzętu ${index + 1}`}
+                type="number"
+                min={1}
+                step={1}
+                value={typeof item.qty === 'number' ? item.qty : ''}
+                disabled={disabled}
+                placeholder="szt."
+                className={numberStepInputClass(false)}
+                onChange={(event) => {
+                  const qty = event.target.valueAsNumber;
+                  patchItem(index, { qty: Number.isFinite(qty) ? qty : undefined });
+                }}
+              />
+              <NumberStepControls
+                value={typeof item.qty === 'number' ? item.qty : null}
+                min={1}
+                label={`Liczba sztuk sprzętu ${index + 1}`}
+                disabled={disabled}
+                testIdPrefix={`${prefix}-qty-${index}`}
+                onStep={(qty) => patchItem(index, { qty })}
+              />
+            </div>
             <Button
               data-testid={`${prefix}-remove-${index}`}
               type="button"

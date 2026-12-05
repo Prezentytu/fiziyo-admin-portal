@@ -11,6 +11,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DirtyDot } from '@/components/shared/enrichment/DirtyDot';
+import { NumberStepControls, numberStepInputClass } from '@/components/shared/NumberStepControls';
 import { FieldHelpContent, FieldHelpTooltip } from '@/components/shared/FieldHelpTooltip';
 import { cn } from '@/lib/utils';
 import type { ExerciseFieldKey } from './displayRegistry';
@@ -182,6 +183,11 @@ function NumberField({
     setError(null);
   }, [value]);
 
+  const draftNumber = (() => {
+    const draft = parseNumberFieldDraft(raw, { ...config, min: undefined, max: undefined });
+    return draft.kind === 'value' ? draft.value : (value ?? null);
+  })();
+
   const commit = () => {
     const draft = parseNumberFieldDraft(raw, config);
     if (draft.kind === 'error') {
@@ -227,15 +233,26 @@ function NumberField({
           className={cn(
             'text-sm tabular-nums transition-colors',
             density === 'comfortable' ? 'h-11' : 'h-9',
-            suffix && (perSide ? 'pr-20' : 'pr-10'),
+            numberStepInputClass(Boolean(suffix)),
+            perSide && 'pr-[156px] max-sm:pr-[180px]',
             dirty && 'border-status-warning/70 bg-status-warning-muted dark:border-status-warning/40'
           )}
         />
-        {suffix ? (
-          <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
-            {suffix}
-          </span>
-        ) : null}
+        <NumberStepControls
+          value={draftNumber}
+          min={config.min}
+          max={config.max}
+          step={config.buttonStep ?? config.step ?? 1}
+          suffix={suffix}
+          label={metadata.label}
+          disabled={disabled}
+          testIdPrefix={testId}
+          onStep={(next) => {
+            setRaw(String(next));
+            setError(null);
+            if (next !== (value ?? null)) onCommit(next);
+          }}
+        />
       </div>
       {perSide ? (
         <p className="text-xs leading-snug text-primary" data-testid={`${testId}-per-side-total`}>
@@ -629,10 +646,7 @@ export function ExerciseParametersFields({
     }
 
     if (config.editor === 'select') {
-      const selectValue =
-        key === 'difficultyLevel'
-          ? (values.difficultyLevel ?? 'UNKNOWN')
-          : (values.side ?? 'none');
+      const selectValue = key === 'difficultyLevel' ? (values.difficultyLevel ?? 'UNKNOWN') : (values.side ?? 'none');
       return (
         <SelectField
           key={key}
@@ -644,7 +658,9 @@ export function ExerciseParametersFields({
           inherited={showInheritedBadge}
           testId={inputTestId}
           infoTestId={infoTestId}
-          tooltip={key === 'side' ? (timeUnknown ? SIDE_HELP_PENDING : getExerciseSideHelp(alternatingPerSide)) : undefined}
+          tooltip={
+            key === 'side' ? (timeUnknown ? SIDE_HELP_PENDING : getExerciseSideHelp(alternatingPerSide)) : undefined
+          }
           describeOption={
             key === 'side' && !versionPending
               ? (option) => describeSideOption(option, values.reps, alternatingPerSide)
@@ -927,10 +943,7 @@ export function ExerciseParametersFields({
               >
                 <span>Zaawansowane parametry</span>
                 <ChevronDown
-                  className={cn(
-                    'h-4 w-4 text-muted-foreground transition-transform',
-                    advancedOpen && 'rotate-180'
-                  )}
+                  className={cn('h-4 w-4 text-muted-foreground transition-transform', advancedOpen && 'rotate-180')}
                 />
               </CollapsibleTrigger>
               <CollapsibleContent className="mt-3 space-y-4">{advancedBody}</CollapsibleContent>

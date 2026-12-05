@@ -4,8 +4,7 @@ import { useCallback } from 'react';
 import { cn } from '@/lib/utils';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { Plus, Minus } from 'lucide-react';
+import { NumberStepControls, numberStepInputClass } from '@/components/shared/NumberStepControls';
 import { useNumericDraft } from '@/hooks/useNumericDraft';
 
 const DAYS = [
@@ -173,17 +172,7 @@ export function FrequencyPicker({ value, onChange, className }: FrequencyPickerP
           <Label htmlFor="timesPerDay" className="text-sm font-medium">
             Ile razy dziennie
           </Label>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="h-11 w-11 shrink-0"
-              onClick={timesPerDayField.decrement}
-              disabled={!timesPerDayField.canDecrement}
-            >
-              <Minus className="h-4 w-4" />
-            </Button>
+          <div className="relative">
             <Input
               id="timesPerDay"
               type="number"
@@ -194,19 +183,18 @@ export function FrequencyPicker({ value, onChange, className }: FrequencyPickerP
               onFocus={timesPerDayField.handleFocus}
               onBlur={timesPerDayField.handleBlur}
               onKeyDown={timesPerDayField.handleKeyDown}
-              className="h-11 text-center text-lg font-semibold"
+              className={cn('h-11 text-lg font-semibold tabular-nums', numberStepInputClass(false))}
               data-testid="set-frequency-times-per-day"
             />
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="h-11 w-11 shrink-0"
-              onClick={timesPerDayField.increment}
-              disabled={!timesPerDayField.canIncrement}
-            >
-              <Plus className="h-4 w-4" />
-            </Button>
+            <NumberStepControls
+              value={value.timesPerDay}
+              min={1}
+              max={10}
+              step={1}
+              label="Ile razy dziennie"
+              testIdPrefix="set-frequency-times-per-day"
+              onStep={commitTimesPerDay}
+            />
           </div>
           <p className="text-xs text-muted-foreground">Liczba wykonań zestawu dziennie</p>
         </div>
@@ -215,17 +203,7 @@ export function FrequencyPicker({ value, onChange, className }: FrequencyPickerP
           <Label htmlFor="breakBetweenSets" className="text-sm font-medium">
             Przerwa między wykonaniami (godz.)
           </Label>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="h-11 w-11 shrink-0"
-              onClick={breakBetweenSetsField.decrement}
-              disabled={!breakBetweenSetsField.canDecrement}
-            >
-              <Minus className="h-4 w-4" />
-            </Button>
+          <div className="relative">
             <Input
               id="breakBetweenSets"
               type="number"
@@ -237,18 +215,17 @@ export function FrequencyPicker({ value, onChange, className }: FrequencyPickerP
               onFocus={breakBetweenSetsField.handleFocus}
               onBlur={breakBetweenSetsField.handleBlur}
               onKeyDown={breakBetweenSetsField.handleKeyDown}
-              className="h-11 text-center text-lg font-semibold"
+              className={cn('h-11 text-lg font-semibold tabular-nums', numberStepInputClass(false))}
             />
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="h-11 w-11 shrink-0"
-              onClick={breakBetweenSetsField.increment}
-              disabled={!breakBetweenSetsField.canIncrement}
-            >
-              <Plus className="h-4 w-4" />
-            </Button>
+            <NumberStepControls
+              value={value.breakBetweenSets}
+              min={0}
+              max={24}
+              step={1}
+              label="Przerwa między wykonaniami"
+              testIdPrefix="set-frequency-break-between-sets"
+              onStep={commitBreakBetweenSets}
+            />
           </div>
           <p className="text-xs text-muted-foreground">Minimalny odstęp między sesjami</p>
         </div>

@@ -5,13 +5,14 @@ import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { Input } from '@/components/ui/input';
+import { NumberStepControls, numberStepInputClass } from '@/components/shared/NumberStepControls';
 import { Button } from '@/components/ui/button';
 import { UPDATE_REWARD_TERMS_MUTATION } from '@/graphql/mutations/organizationRewards.mutations';
 import { GET_REWARD_CATALOG_QUERY } from '@/graphql/queries/organizationRewards.queries';
 import type { CabinetReward, RewardTemplate } from '@/graphql/types';
 
 export function RewardTermsEditor({ reward, template }: { reward: CabinetReward; template: RewardTemplate }) {
-  const { register, control, handleSubmit } = useForm({
+  const { register, control, handleSubmit, setValue } = useForm({
     defaultValues: {
       cost: reward.cost,
       frequency: reward.frequency,
@@ -26,6 +27,11 @@ export function RewardTermsEditor({ reward, template }: { reward: CabinetReward;
     onCompleted: () => toast.success('Zapisano zasady odbioru'),
   });
   const frequency = useWatch({ control, name: 'frequency' });
+  const [cost, frequencyDays, monthlyCap] = useWatch({ control, name: ['cost', 'frequencyDays', 'monthlyCap'] });
+  const asNumber = (value: unknown) => {
+    const parsed = typeof value === 'number' ? value : value === '' || value == null ? Number.NaN : Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  };
   return (
     <details className="mt-3 border-t border-separator pt-3">
       <summary className="cursor-pointer text-sm font-semibold" data-testid={`rewards-edit-${reward.id}`}>
@@ -55,14 +61,26 @@ export function RewardTermsEditor({ reward, template }: { reward: CabinetReward;
       >
         <label>
           Cena w punktach ({template.minCost}–{template.maxCost})
-          <Input
-            type="number"
-            required
-            min={template.minCost}
-            max={template.maxCost}
-            data-testid={`rewards-cost-${reward.id}`}
-            {...register('cost', { valueAsNumber: true })}
-          />
+          <div className="relative mt-1">
+            <Input
+              type="number"
+              required
+              min={template.minCost}
+              max={template.maxCost}
+              className={numberStepInputClass(false)}
+              data-testid={`rewards-cost-${reward.id}`}
+              {...register('cost', { valueAsNumber: true })}
+            />
+            <NumberStepControls
+              value={asNumber(cost)}
+              min={template.minCost}
+              max={template.maxCost}
+              step={10}
+              label="Cena w punktach"
+              testIdPrefix={`rewards-cost-${reward.id}`}
+              onStep={(next) => setValue('cost', next, { shouldDirty: true })}
+            />
+          </div>
         </label>
         <label>
           Częstość odbioru
@@ -78,26 +96,48 @@ export function RewardTermsEditor({ reward, template }: { reward: CabinetReward;
         {frequency === 'EVERY_N_DAYS' && (
           <label>
             Odstęp w dniach
-            <Input
-              type="number"
-              min={1}
-              max={365}
-              required
-              data-testid={`rewards-interval-${reward.id}`}
-              {...register('frequencyDays', { valueAsNumber: true })}
-            />
+            <div className="relative mt-1">
+              <Input
+                type="number"
+                min={1}
+                max={365}
+                required
+                className={numberStepInputClass(false)}
+                data-testid={`rewards-interval-${reward.id}`}
+                {...register('frequencyDays', { valueAsNumber: true })}
+              />
+              <NumberStepControls
+                value={asNumber(frequencyDays)}
+                min={1}
+                max={365}
+                label="Odstęp w dniach"
+                testIdPrefix={`rewards-interval-${reward.id}`}
+                onStep={(next) => setValue('frequencyDays', next, { shouldDirty: true })}
+              />
+            </div>
           </label>
         )}
         <label>
           Limit odbiorów w miesiącu
-          <Input
-            type="number"
-            min={1}
-            max={1000}
-            placeholder="Bez limitu"
-            data-testid={`rewards-monthly-cap-${reward.id}`}
-            {...register('monthlyCap')}
-          />
+          <div className="relative mt-1">
+            <Input
+              type="number"
+              min={1}
+              max={1000}
+              placeholder="Bez limitu"
+              className={numberStepInputClass(false)}
+              data-testid={`rewards-monthly-cap-${reward.id}`}
+              {...register('monthlyCap')}
+            />
+            <NumberStepControls
+              value={asNumber(monthlyCap)}
+              min={1}
+              max={1000}
+              label="Limit odbiorów w miesiącu"
+              testIdPrefix={`rewards-monthly-cap-${reward.id}`}
+              onStep={(next) => setValue('monthlyCap', String(next), { shouldDirty: true })}
+            />
+          </div>
         </label>
         <Button type="submit" size="sm" disabled={loading} data-testid={`rewards-save-terms-${reward.id}`}>
           Zapisz zasady
